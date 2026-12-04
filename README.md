@@ -13,7 +13,7 @@ This is a project for the class 'Distributed Systems 1' at HFTM Grenchen.
 The currently implemented features are:
 - MySQL database in the container `blog-mysql`, data kept across restarts
   - Schema managed by versioned Flyway migrations in `src/main/resources/db/migration`
-  - Separate throwaway container `blog-mysql-dev` for dev mode and tests, cleaned on every start
+  - Dev mode and tests get an empty throwaway MySQL from Quarkus Dev Services on every start
 - Docker-Compose for the local Keycloak setup
 - Some blog entities with corresponding repositories, services and tests 
   - DataInitialization.java inserts some initial data into the database
@@ -38,7 +38,7 @@ The backend needs two surrounding systems:
 | System | How it runs | Configuration |
 |--------|-------------|---------------|
 | **Keycloak** (OIDC, users and roles) | Container `keycloak` from `docker-compose.yml`, imports the realm `src/blog-realm.json` on start | `quarkus.oidc.auth-server-url=http://keycloak:8180/realms/blog`, admin password from `.env` |
-| **Database** | MySQL container `blog-mysql` from `docker-compose.yml` for the backend container, data kept in a volume. Schema from the Flyway migrations, applied on start. Dev mode and tests use the separate container `blog-mysql-dev` without volume, cleaned on every start. Sample data from `DataInitialization` whenever the database is empty | `quarkus.datasource.*` in `application.properties`, password from `.env`, `blog.seed-data.enabled` |
+| **Database** | MySQL container `blog-mysql` from `docker-compose.yml` for the backend container, data kept in a volume. Schema from the Flyway migrations, applied on start. Dev mode and tests get an empty throwaway MySQL from Quarkus Dev Services. Sample data from `DataInitialization` whenever the database is empty | `quarkus.datasource.*` in `application.properties`, password from `.env`, `blog.seed-data.enabled` |
 
 ## 1. One-time preparation
 
@@ -87,18 +87,18 @@ Without `.env`, `docker compose` refuses to start. Details in [Deployment](docs/
 
 ## 2b. Run in dev mode (development)
 
-Start only Keycloak and the dev database, the backend container would block port 8080. The dev mode
-reaches `blog-mysql-dev` via `localhost:3306`, the data of `blog-mysql` stays untouched:
+Start only Keycloak, the backend container would block port 8080. The dev mode starts its own
+empty MySQL via Dev Services (Docker has to be running), the data of `blog-mysql` stays untouched:
 
 ```shell script
-docker compose --profile dev up -d keycloak blog-mysql-dev
+docker compose up -d keycloak
 ./mvnw quarkus:dev
 ```
 
-Check the stored data in the MySQL console (`blog-mysql` for the backend container):
+Check the stored data of the backend container in the MySQL console (the password comes from the container's environment):
 
 ```shell script
-docker exec -it blog-mysql-dev mysql -u dbuser -pdbuser blogdb -e "SELECT * FROM Blog;"
+docker exec -it blog-mysql sh -c 'mysql -u dbuser -p"$MYSQL_PASSWORD" blogdb -e "SELECT * FROM Blog;"'
 ```
 
 Either way the API runs on <http://localhost:8080>, the Swagger UI on <http://localhost:8080/q/swagger-ui>.
