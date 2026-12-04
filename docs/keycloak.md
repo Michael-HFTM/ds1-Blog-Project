@@ -17,7 +17,7 @@ configuration in the Admin Console is needed.
 2. **Start the container** (from the root folder):
 
    ```shell script
-   docker-compose up -d keycloak
+   docker compose up -d keycloak
    ```
 
    The first start takes a moment until the realm is imported. The Admin Console is then available
@@ -30,9 +30,9 @@ already exists, so later edits to `src/blog-realm.json` are **not** picked up au
 re-import the file, remove the volume first:
 
 ```shell script
-docker-compose down
+docker compose down
 docker volume rm <project>_keycloak_data   # see `docker volume ls` for the exact name
-docker-compose up -d keycloak
+docker compose up -d keycloak
 ```
 
 ## Realm contents

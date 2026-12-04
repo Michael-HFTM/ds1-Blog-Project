@@ -51,7 +51,7 @@ Run everything from the root folder.
    127.0.0.1 keycloak
    ```
 
-2. **Secrets.** Copy the template, the `.env` is ignored by Git. `docker-compose` and `./mvnw quarkus:dev`
+2. **Secrets.** Copy the template, the `.env` is ignored by Git. `docker compose` and `./mvnw quarkus:dev`
    both read it. The values match the local realm, use your own in production:
 
    ```shell script
@@ -68,22 +68,22 @@ Run everything from the root folder.
 ## 2a. Run the image (production mode)
 
 The image is public on GitHub Packages, building it yourself is **not** needed.
-`docker-compose` pulls it automatically:
+`docker compose` pulls it automatically:
 
 ```shell script
-docker-compose up -d         # pulls the image, starts Keycloak, MySQL and the backend in the network blog-nw
+docker compose up -d         # pulls the image, starts Keycloak, MySQL and the backend in the network blog-nw
 ```
 
 Only after changing the code, build the image locally first (overrides the pulled one):
 
 ```shell script
 ./mvnw package -DskipTests   # builds the JAR and the image ghcr.io/michael-hftm/blog-backend:latest
-docker-compose up -d
+docker compose up -d
 ```
 
 The backend waits for the Keycloak and MySQL healthchecks and reaches them inside the network as
 `keycloak:8180` and `blog-mysql:3306`.
-Without `.env`, `docker-compose` refuses to start. Details in [Deployment](docs/deployment.md).
+Without `.env`, `docker compose` refuses to start. Details in [Deployment](docs/deployment.md).
 
 ## 2b. Run in dev mode (development)
 
@@ -91,7 +91,7 @@ Start only Keycloak and the dev database, the backend container would block port
 reaches `blog-mysql-dev` via `localhost:3306`, the data of `blog-mysql` stays untouched:
 
 ```shell script
-docker-compose --profile dev up -d keycloak blog-mysql-dev
+docker compose --profile dev up -d keycloak blog-mysql-dev
 ./mvnw quarkus:dev
 ```
 
