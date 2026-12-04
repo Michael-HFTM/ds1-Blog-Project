@@ -13,8 +13,8 @@ run once must never change, Flyway checks the checksum and aborts the start; sch
 script with a higher version. In the container the data survives restarts of the backend and the database,
 `DataInitialization` inserts the initial data only when the database is empty.
 
-Dev mode and tests use the separate container `blog-mysql-dev` (`docker compose --profile dev`) on
-`localhost:3306`. It has no volume and Flyway cleans it on every start (`clean-at-start`) before migrating.
+Dev mode and tests never touch it: Quarkus Dev Services starts an empty throwaway MySQL (`mysql:8.0`)
+for them on every start, see [Testing](testing.md).
 
 ---
 ## Production build with Docker

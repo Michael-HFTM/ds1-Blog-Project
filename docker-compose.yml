@@ -46,7 +46,6 @@ services:
       MYSQL_USER: dbuser
       MYSQL_PASSWORD: ${QUARKUS_DATASOURCE_PASSWORD}
       MYSQL_DATABASE: blogdb
-    # 3307 statt 3306, damit Dev-Modus und Tests nie aus Versehen auf die 'prod'-Daten zugreifen
     ports:
       - "3307:3306"
     volumes:
@@ -59,19 +58,6 @@ services:
       start_period: 30s
     networks:
       - blog-nw
-
-  # Wegwerf-DB für Dev-Modus und Tests, ohne Volume. Startet nur mit '--profile dev'
-  blog-mysql-dev:
-    image: mysql:8.0
-    container_name: blog-mysql-dev
-    profiles: [ dev ]
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_USER: dbuser
-      MYSQL_PASSWORD: ${QUARKUS_DATASOURCE_PASSWORD}
-      MYSQL_DATABASE: blogdb
-    ports:
-      - "3306:3306"
 
 networks:
   blog-nw:

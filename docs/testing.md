@@ -22,10 +22,10 @@ so no base URI has to be configured. Covered are the CRUD happy paths, validatio
 search meta data, the `Location` header and the role and ownership rules. `@TestSecurity`
 (`quarkus-test-security`) sets the caller per test, so these tests need no token.
 
-They use the dev MySQL container `blog-mysql-dev` on `localhost:3306` (not Dev Services), start it first:
+They run against an empty throwaway MySQL that Quarkus Dev Services starts via Testcontainers,
+so only Docker has to be running:
 
 ```shell script
-docker compose --profile dev up -d blog-mysql-dev
 ./mvnw test
 ```
 
@@ -34,9 +34,8 @@ docker compose --profile dev up -d blog-mysql-dev
 `PublicBlogResourceIT` extends `PublicBlogResourceTest` and is annotated with
 `@QuarkusIntegrationTest`, so the same REST Assured tests run against the finished artifact instead
 of the test profile. Since `quarkus.container-image.build=true` is set, Maven first builds the
-Docker image and Quarkus starts it as a container in the `prod` profile. The `quarkus.test.env.*` entries in
-`application.properties` point it to `blog-mysql-dev` via `host.docker.internal:3306`, so start that container
-first as above (Docker Desktop resolves `host.docker.internal`):
+Docker image and Quarkus starts it as a container in the `prod` profile. Dev Services start a separate
+MySQL for it as well and hand the URL and credentials to the container:
 
 ```shell script
 ./mvnw verify -DskipITs=false
