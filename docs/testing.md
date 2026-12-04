@@ -34,7 +34,9 @@ docker compose --profile dev up -d blog-mysql-dev
 `PublicBlogResourceIT` extends `PublicBlogResourceTest` and is annotated with
 `@QuarkusIntegrationTest`, so the same REST Assured tests run against the finished artifact instead
 of the test profile. Since `quarkus.container-image.build=true` is set, Maven first builds the
-Docker image and Quarkus starts it as a container in the `prod` profile (Docker has to be running):
+Docker image and Quarkus starts it as a container in the `prod` profile. The `quarkus.test.env.*` entries in
+`application.properties` point it to `blog-mysql-dev` via `host.docker.internal:3306`, so start that container
+first as above (Docker Desktop resolves `host.docker.internal`):
 
 ```shell script
 ./mvnw verify -DskipITs=false
