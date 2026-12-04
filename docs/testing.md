@@ -25,7 +25,7 @@ search meta data, the `Location` header and the role and ownership rules. `@Test
 They use the dev MySQL container `blog-mysql-dev` on `localhost:3306` (not Dev Services), start it first:
 
 ```shell script
-docker-compose --profile dev up -d blog-mysql-dev
+docker compose --profile dev up -d blog-mysql-dev
 ./mvnw test
 ```
 

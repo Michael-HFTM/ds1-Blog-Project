@@ -13,7 +13,7 @@ run once must never change, Flyway checks the checksum and aborts the start; sch
 script with a higher version. In the container the data survives restarts of the backend and the database,
 `DataInitialization` inserts the initial data only when the database is empty.
 
-Dev mode and tests use the separate container `blog-mysql-dev` (`docker-compose --profile dev`) on
+Dev mode and tests use the separate container `blog-mysql-dev` (`docker compose --profile dev`) on
 `localhost:3306`. It has no volume and Flyway cleans it on every start (`clean-at-start`) before migrating.
 
 ---
@@ -26,25 +26,25 @@ Quarkus runs with the `prod` profile there: no Dev Services and no hot reload.
    with `src/main/docker/Dockerfile.jvm`:
 
    ```shell script
-   ./mvnw package
+   ./mvnw package -DskipTests
    ```
 
    The first build downloads the base image and therefore takes a while without showing any progress.
 
-2. **Provide the secrets.** `docker-compose` reads the `.env` in the project folder (see
+2. **Provide the secrets.** `docker compose` reads the `.env` in the project folder (see
    [Getting started](../README.md#getting-started)) and hands `QUARKUS_OIDC_CREDENTIALS_SECRET` to the
-   backend container. The image itself contains no secret. Without the variables `docker-compose` refuses to start.
+   backend container. The image itself contains no secret. Without the variables `docker compose` refuses to start.
 
-3. **Start Keycloak and the backend:**
+3. **Start Keycloak, MySQL and the backend:**
 
    ```shell script
-   docker-compose up -d
+   docker compose up -d
    ```
 
-   `blog-backend` waits until the Keycloak healthcheck succeeds (`depends_on` with `service_healthy`).
+   `blog-backend` waits until the Keycloak and MySQL healthchecks succeed (`depends_on` with `service_healthy`).
    Inside the network the backend reaches Keycloak at `http://keycloak:8180`, the same URL as in
    `quarkus.oidc.auth-server-url`, so no extra configuration is needed.
 
 The API runs on <http://localhost:8080>, the Swagger UI is included in production as well
-(`quarkus.swagger-ui.always-include=true`). After a code change, run `./mvnw package` again and recreate
-the container with `docker-compose up -d blog-backend`.
+(`quarkus.swagger-ui.always-include=true`). After a code change, run `./mvnw package -DskipTests` again and recreate
+the container with `docker compose up -d blog-backend`.
