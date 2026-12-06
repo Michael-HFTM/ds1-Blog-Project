@@ -26,6 +26,7 @@ The currently implemented features are:
 - Automated tests: service tests plus an HTTP level test of the API with REST Assured
   - Black box integration tests with `@QuarkusIntegrationTest` against the container image
 - Container image published on GitHub Packages: `ghcr.io/michael-hftm/blog-backend:latest` (public)
+- Health checks for container probes (`/q/health/live`, `/q/health/ready` incl. database connection) via SmallRye Health
 - Consistent logging with `io.quarkus.logging.Log` (system state, business events, errors)
 - Own configuration properties (`blog.paging.max-size`, `blog.seed-data.enabled`) and secrets in a git-ignored `.env`
 
