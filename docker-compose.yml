@@ -17,7 +17,7 @@ services:
       - blog-nw
 
   keycloak:
-    image: quay.io/keycloak/keycloak:22.0.1
+    image: quay.io/keycloak/keycloak:24.0
     container_name: keycloak
     command: start-dev --import-realm
     environment:
