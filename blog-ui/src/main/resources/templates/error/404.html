@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<!--/* Auch Spring Boots Fehlerbehandlung nutzt diese Seite, z. B. für /blogs/abc oder /gibts-nicht */-->
+<html lang="de" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title>Nicht gefunden</title>
+</head>
+<body>
+<main class="container">
+    <h1>Nicht gefunden</h1>
+    <p th:text="${message} ?: 'Diese Seite gibt es nicht.'">Diese Seite gibt es nicht.</p>
+    <p><a th:href="@{/}">Zur Übersicht</a></p>
+</main>
+</body>
+</html>

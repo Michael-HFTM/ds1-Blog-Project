@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title>Fehler</title>
+</head>
+<body>
+<main class="container">
+    <h1>Das hat nicht geklappt</h1>
+    <p class="flash error" th:text="${message}">Die Blog-API ist nicht erreichbar.</p>
+    <p><a th:href="@{/}">Zur Übersicht</a></p>
+</main>
+</body>
+</html>

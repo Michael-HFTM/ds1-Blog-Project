@@ -72,3 +72,8 @@
     padding-left: 1rem;
     margin-bottom: 1rem;
 }
+
+/* Inhalt und Kommentare sind reiner Text: Zeilenumbrüche des Autors anzeigen */
+.blog-content {
+    white-space: pre-line;
+}

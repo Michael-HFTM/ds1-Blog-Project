@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!--/* Fallback von Spring Boot für alle übrigen Fehler, ersetzt die Whitelabel-Seite.
+       Bewusst ohne Details wie Stacktrace oder Exception-Text. */-->
+<html lang="de" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title>Fehler</title>
+</head>
+<body>
+<main class="container">
+    <h1>Das hat nicht geklappt</h1>
+    <p th:text="|Fehler ${status}. Bitte später nochmals versuchen.|">Fehler 500.</p>
+    <p><a th:href="@{/}">Zur Übersicht</a></p>
+</main>
+</body>
+</html>

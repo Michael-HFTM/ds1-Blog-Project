@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="|${blog.title} – Blog|">Blog</title>
+</head>
+<body>
+<main class="container">
+    <p><a th:href="@{/}">← Alle Blogs</a></p>
+
+    <article>
+        <header>
+            <h1 th:text="${blog.title}">Titel</h1>
+            <span class="meta">
+                <th:block th:if="${blog.author}">von
+                    <a th:href="@{/(author=${blog.author})}" th:text="${blog.author}">bob</a>
+                </th:block>
+                <th:block th:unless="${blog.author}">ohne Autor</th:block>
+            </span>
+        </header>
+
+        <!--/* th:text escaped den Inhalt, Zeilenumbrüche bleiben per CSS (white-space) erhalten */-->
+        <p class="blog-content" th:text="${blog.content}">Inhalt</p>
+    </article>
+
+    <section>
+        <h2 th:text="|Kommentare (${#lists.size(blog.comments)})|">Kommentare</h2>
+        <p th:if="${#lists.isEmpty(blog.comments)}">Noch keine Kommentare.</p>
+        <!--/* älteste zuerst, so liefert sie das Backend */-->
+        <div class="comment" th:each="comment : ${blog.comments}">
+            <p class="blog-content" th:text="${comment.message}">Kommentar</p>
+            <small class="meta" th:text="${comment.author} ?: 'Anonym'">Anonym</small>
+        </div>
+    </section>
+</main>
+</body>
+</html>
