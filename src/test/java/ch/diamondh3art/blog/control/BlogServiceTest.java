@@ -38,11 +38,11 @@ public class BlogServiceTest {
     void listingAndAddingBlogs() {
         // Arrange
         Blog blog = new Blog("Testing Blog", "This is my testing blog");
-        long blogsBefore = blogService.getBlogs(Optional.empty(), 0, 20).meta().totalCount();
+        long blogsBefore = blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 20).meta().totalCount();
 
         // Act
         blogService.addBlog(blog);
-        PagedResponse<Blog> blogs = blogService.getBlogs(Optional.empty(), 0, 20);
+        PagedResponse<Blog> blogs = blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 20);
 
         // Assert
         assertEquals(blogsBefore + 1, blogs.meta().totalCount());
@@ -56,8 +56,8 @@ public class BlogServiceTest {
         }
 
         // Act
-        PagedResponse<Blog> firstPage = blogService.getBlogs(Optional.empty(), 0, 2);
-        PagedResponse<Blog> secondPage = blogService.getBlogs(Optional.empty(), 1, 2);
+        PagedResponse<Blog> firstPage = blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 2);
+        PagedResponse<Blog> secondPage = blogService.getBlogs(Optional.empty(), Optional.empty(), 1, 2);
 
         // Assert
         assertEquals(2, firstPage.data().size());
@@ -75,7 +75,7 @@ public class BlogServiceTest {
         }
 
         // Act
-        PagedResponse<Blog> page = blogService.getBlogs(Optional.empty(), 0, 2);
+        PagedResponse<Blog> page = blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 2);
 
         // Assert
         assertTrue(page.meta().totalCount() > page.data().size());
@@ -88,7 +88,7 @@ public class BlogServiceTest {
         blogService.addBlog(new Blog("Only Blog", "Somewhere on page zero"));
 
         // Act
-        PagedResponse<Blog> page = blogService.getBlogs(Optional.empty(), 9_999, 20);
+        PagedResponse<Blog> page = blogService.getBlogs(Optional.empty(), Optional.empty(), 9_999, 20);
 
         // Assert
         assertEquals(0, page.data().size());
@@ -103,7 +103,7 @@ public class BlogServiceTest {
         blogService.addBlog(new Blog("Unrelated Blog", "No marker here"));
 
         // Act
-        PagedResponse<Blog> found = blogService.getBlogs(Optional.of(unique), 0, 20);
+        PagedResponse<Blog> found = blogService.getBlogs(Optional.of(unique), Optional.empty(), 0, 20);
 
         // Assert
         assertEquals(1, found.meta().totalCount());
@@ -117,7 +117,7 @@ public class BlogServiceTest {
         blogService.addBlog(new Blog("Blog With Marker In Content", "The marker is " + unique));
 
         // Act
-        PagedResponse<Blog> found = blogService.getBlogs(Optional.of(unique.toUpperCase()), 0, 20);
+        PagedResponse<Blog> found = blogService.getBlogs(Optional.of(unique.toUpperCase()), Optional.empty(), 0, 20);
 
         // Assert
         assertEquals(1, found.meta().totalCount());
@@ -127,10 +127,10 @@ public class BlogServiceTest {
     void blankSearchStringReturnsEverything() {
         // Arrange
         blogService.addBlog(new Blog("Blank Search Blog", "Should still be listed"));
-        long total = blogService.getBlogs(Optional.empty(), 0, 20).meta().totalCount();
+        long total = blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 20).meta().totalCount();
 
         // Act
-        PagedResponse<Blog> blogs = blogService.getBlogs(Optional.of("   "), 0, 20);
+        PagedResponse<Blog> blogs = blogService.getBlogs(Optional.of("   "), Optional.empty(), 0, 20);
 
         // Assert
         assertEquals(total, blogs.meta().totalCount());
@@ -140,11 +140,11 @@ public class BlogServiceTest {
     void invalidPagingParametersThrowBadRequest() {
         // Act & Assert
         assertEquals(400, assertThrows(ResponseException.class,
-                () -> blogService.getBlogs(Optional.empty(), -1, 20)).getResponse().getStatus());
+                () -> blogService.getBlogs(Optional.empty(), Optional.empty(), -1, 20)).getResponse().getStatus());
         assertEquals(400, assertThrows(ResponseException.class,
-                () -> blogService.getBlogs(Optional.empty(), 0, 0)).getResponse().getStatus());
+                () -> blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 0)).getResponse().getStatus());
         assertEquals(400, assertThrows(ResponseException.class,
-                () -> blogService.getBlogs(Optional.empty(), 0, 101)).getResponse().getStatus());
+                () -> blogService.getBlogs(Optional.empty(), Optional.empty(), 0, 101)).getResponse().getStatus());
     }
 
     @Test

@@ -46,7 +46,11 @@ public class BlogResource {
     SecurityIdentity securityIdentity;
 
     @GET
-    @Operation(summary = "List blogs, optionally filtered by searchString")
+    @Operation(summary = "List blogs, optionally as a full-text search",
+            description = "With searchString the blogs are ranked by relevance: title, content and "
+                    + "comments are searched, a hit in the title weighs more, German word forms "
+                    + "and one typo per word are tolerated. Without it all blogs are listed by id. "
+                    + "author narrows the result down to the blogs of one username.")
     // PagedResponse<BlogDto> is erased at runtime, so the item schema has to be spelled out
     @APIResponse(responseCode = "200", content = @Content(schema = @Schema(name = "BlogPage",
             properties = {
@@ -57,9 +61,10 @@ public class BlogResource {
     @PermitAll
     public Response getEntries(
             @QueryParam("searchString") Optional<String> searchString,
+            @QueryParam("author") Optional<String> author,
             @QueryParam("page") @DefaultValue("0") int page,
             @QueryParam("size") @DefaultValue("20") int size) {
-        PagedResponse<Blog> blogs = blogService.getBlogs(searchString, page, size);
+        PagedResponse<Blog> blogs = blogService.getBlogs(searchString, author, page, size);
         return Response.ok(new PagedResponse<>(BlogDto.from(blogs.data()), blogs.meta())).build();
     }
 
