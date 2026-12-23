@@ -1,5 +1,76 @@
 /* Ergänzungen zu Pico: nur, was die Blog-Seiten zusätzlich brauchen */
 
+/* ---------- Seitengerüst ---------- */
+
+/* Pico wird auf breiten Bildschirmen bis 1450px breit; für Fliesstext ist das zu lang zum Lesen */
+body > header.container,
+body > main.container,
+body > div.container,
+body > footer.container {
+    max-width: 56rem;
+}
+
+body > header.container {
+    border-bottom: 1px solid var(--pico-muted-border-color);
+    margin-bottom: 2rem;
+}
+
+.brand {
+    font-size: 1.2rem;
+    text-decoration: none;
+    color: var(--pico-contrast);
+}
+
+.brand:hover {
+    color: var(--pico-primary);
+}
+
+body > footer.container {
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--pico-muted-border-color);
+    color: var(--pico-muted-color);
+}
+
+/* Hell/Dunkel-Umschalter: nur ein Symbol, ohne Rahmen, damit er neben "Anmelden" nicht als
+   zweiter Hauptknopf wirkt */
+.theme-toggle {
+    margin: 0;
+    padding: .45rem;
+    line-height: 0;
+    background: none;
+    border: 1px solid transparent;
+    color: var(--pico-muted-color);
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+    background: none;
+    color: var(--pico-primary);
+    border-color: var(--pico-muted-border-color);
+}
+
+/* nach einem Mausklick keinen Fokusrahmen stehen lassen, mit der Tastatur bleibt er */
+.theme-toggle:focus:not(:focus-visible) {
+    box-shadow: none;
+    border-color: transparent;
+}
+
+.theme-toggle svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* das Attribut hidden muss gegen display von Pico für svg gewinnen */
+.theme-toggle [hidden] {
+    display: none;
+}
+
 .header-search,
 .logout {
     margin: 0;
@@ -14,6 +85,36 @@
     min-width: 16rem;
 }
 
+/* ---------- Übersicht und Suche ---------- */
+
+.title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.title-row h1 {
+    margin: 0;
+}
+
+.title-row [role="button"] {
+    margin: 0;
+}
+
+#search-form {
+    margin-bottom: 1.5rem;
+}
+
+#search-form input {
+    margin: 0;
+}
+
+#results > .meta {
+    margin-bottom: 1rem;
+}
+
 /* Treffer der Suche: Pico setzt <em> kursiv, Highlights sollen auffallen */
 .highlights em {
     font-style: normal;
@@ -23,18 +124,91 @@
     border-radius: .2em;
 }
 
+/* Eine Karte pro Blog. Pico hebt header und footer eines <article> farbig ab; in der Liste wirkt
+   das wie zwei Kästen übereinander, deshalb hier eine durchgehende Karte. */
 .hit {
-    margin-bottom: 1.25rem;
+    position: relative;
+    margin-bottom: 1rem;
+    border: 1px solid var(--pico-muted-border-color);
+    box-shadow: none;
+    transition: border-color 150ms ease-in, transform 150ms ease-in;
 }
 
-.hit header,
-.hit footer {
-    margin-bottom: .5rem;
+.hit:hover {
+    border-color: var(--pico-primary-border);
+    transform: translateY(-1px);
 }
+
+.hit > header,
+.hit > footer {
+    margin: 0 0 .5rem;
+    padding: 0;
+    background: none;
+    border: none;
+}
+
+.hit > footer {
+    margin: .75rem 0 0;
+}
+
+.hit h3 {
+    margin: 0 0 .25rem;
+    font-size: 1.3rem;
+    line-height: 1.3;
+}
+
+.hit h3 a {
+    color: var(--pico-contrast);
+    text-decoration: none;
+}
+
+.hit:hover h3 a {
+    color: var(--pico-primary);
+}
+
+/* Die ganze Karte ist klickbar (Link des Titels über die ganze Fläche); der Autor-Link liegt darüber */
+.hit h3 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.hit .meta a,
+.hit > footer {
+    position: relative;
+    z-index: 1;
+}
+
+.hit > p {
+    margin-bottom: 0;
+    color: var(--pico-color);
+}
+
+.hit > footer ul {
+    margin: .25rem 0 0;
+}
+
+.hit > footer li {
+    font-size: .9em;
+    color: var(--pico-muted-color);
+}
+
+/* ---------- allgemeine Bausteine ---------- */
 
 .meta {
     color: var(--pico-muted-color);
     font-size: .9em;
+}
+
+.meta a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.meta a:hover {
+    color: var(--pico-primary);
+    text-decoration: underline;
 }
 
 .pager {
@@ -42,6 +216,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
+    margin-top: 1.5rem;
 }
 
 .flash {
@@ -66,32 +241,80 @@
     margin: 0;
 }
 
+.actions button,
+.actions [role="button"] {
+    margin: 0;
+}
+
 /* htmx setzt die Klasse während einer Anfrage */
 #results.htmx-request {
     opacity: .5;
     transition: opacity 150ms ease-in;
 }
 
+/* ---------- Detailseite ---------- */
+
+/* "← Alle Blogs" bzw. "← Zurück zum Blog" über dem Inhalt */
+main > p:first-child > a {
+    color: var(--pico-muted-color);
+    text-decoration: none;
+    font-size: .9em;
+}
+
+main > p:first-child > a:hover {
+    color: var(--pico-primary);
+}
+
+/* der Blog selbst: eine durchgehende Karte wie in der Liste, nur der Footer mit den Aktionen
+   ist durch eine Linie abgetrennt */
+.blog-entry {
+    border: 1px solid var(--pico-muted-border-color);
+    box-shadow: none;
+    margin-bottom: 2.5rem;
+}
+
+.blog-entry > header {
+    margin: 0 0 1.25rem;
+    padding: 0;
+    background: none;
+    border: none;
+}
+
+.blog-entry > footer {
+    margin: 1.5rem 0 0;
+    padding: 1rem 0 0;
+    background: none;
+    border-top: 1px solid var(--pico-muted-border-color);
+}
+
+.blog-entry h1 {
+    font-size: 2rem;
+    line-height: 1.25;
+    margin-bottom: .35rem;
+}
+
+.blog-entry > .blog-content {
+    margin-bottom: 0;
+}
+
+.comments h2 {
+    font-size: 1.25rem;
+}
+
 .comment {
     border-left: .2rem solid var(--pico-muted-border-color);
-    padding-left: 1rem;
-    margin-bottom: 1rem;
+    padding: .25rem 0 .25rem 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.comment p {
+    margin-bottom: .25rem;
 }
 
 /* Inhalt und Kommentare sind reiner Text: Zeilenumbrüche des Autors anzeigen */
 .blog-content {
     white-space: pre-line;
-}
-
-.title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 1rem;
-}
-
-.title-row h1 {
-    margin: 0;
+    line-height: 1.7;
 }
 
 textarea[name="content"] {
