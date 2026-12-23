@@ -22,13 +22,16 @@ and no field leaks into the API by accident:
 |-----------------|-----------------------------|-----------------------------|
 | `NewBlogDto`    | Request body of `POST`      | `title`, `content` (both required) |
 | `UpdateBlogDto` | Request body of `PATCH`     | `title`, `content` (both optional) |
-| `BlogDto`       | Response of `POST` and `PATCH` | `id`, `title`, `content` |
-| `BlogHitDto`    | Element of the list `GET /blogs` | `id`, `title`, `content`, `highlights` (only with search term) |
-| `BlogDetailDto` | Response of `GET /blogs/{id}` | `id`, `title`, `content`, `comments` |
+| `BlogDto`       | Response of `POST` and `PATCH` | `id`, `title`, `content`, `author` |
+| `BlogHitDto`    | Element of the list `GET /blogs` | `id`, `title`, `content`, `author`, `highlights` (only with search term) |
+| `BlogDetailDto` | Response of `GET /blogs/{id}` | `id`, `title`, `content`, `author`, `comments` |
 | `CommentDto`    | Element of `BlogDetailDto.comments` | `id`, `message`, `author` (name of the user) |
 
-What is released: `BlogDto` exposes `id`, `title` and `content`. The entity's `author` stays internal
-(it can only be used as a filter, see below). The search also finds blogs through their comments, so
+What is released: `BlogDto` exposes `id`, `title`, `content` and `author`. `author` is the Keycloak
+username of the creator (e.g. `bob`), `null` for a blog without owner. It is released on purpose: a
+client such as the [web UI](ui.md) shows who wrote a blog and offers "edit" only on the user's own
+blogs (the backend still decides, see [Authorization concept](security.md#authorization-concept)).
+The same name already works as the `author` filter, see below. The search also finds blogs through their comments, so
 a search hit (`BlogHitDto`) shows the matching passages as `highlights`, a comment included, see
 [Highlights](#highlights). The complete comments, oldest first, are only part of the detail view
 `BlogDetailDto`, so a page of hits does not drag all of them along. Of the commenting user only the
@@ -83,7 +86,7 @@ GET /blogs?searchString=jedi&author=bob&page=1&size=5
 ```
 ```json
 {
-  "data": [ { "id": 6, "title": "...", "content": "...", "highlights": { "title": ["The <em>Jedi</em> Order"] } } ],
+  "data": [ { "id": 6, "title": "...", "content": "...", "author": "bob", "highlights": { "title": ["The <em>Jedi</em> Order"] } } ],
   "meta": { "totalCount": 42, "pageCount": 9, "page": 1, "size": 5, "count": 5 }
 }
 ```
@@ -109,6 +112,7 @@ GET /blogs?searchString=skill
 {
   "data": [ {
     "id": 2, "title": "I was denied the title of Jedi Master.", "content": "They say im not ready. ...",
+    "author": "alice",
     "highlights": { "comments": ["<em>Skill</em> issue."] }
   } ],
   "meta": { "totalCount": 1, "pageCount": 1, "page": 0, "size": 20, "count": 1 }
