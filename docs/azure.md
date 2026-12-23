@@ -615,3 +615,200 @@ http -A bearer -a $TOKEN POST "https://$BACKEND_URL/blogs" title=Hallo content=W
 ```bash
 az mysql flexible-server stop --resource-group d-rg-blog-system --name d-mysql-blog-28576
 ```
+
+# Nach Vertiefung: Aktuellen Stand deployen (Suche und Web-UI)
+
+Bringt den Stand mit Elasticsearch und `blog-ui` nach Azure, noch **mit den heutigen Versionen**. Updates folgen
+danach einzeln. Alle Befehle laufen in der **Azure Cloud Shell (Bash)**, nur
+Schritt 3 (Images bauen) lokal, weil es in der Cloud Shell keinen Docker-Daemon gibt.
+
+> **Elasticsearch ist öffentlich erreichbar, darum mit Passwort.** Die Umgebung `d-ce-blog` läuft im Modus
+> *Express*. Dort erreichen sich Apps nur über ihre öffentliche URL, internes Service Discovery gibt es nicht
+> ([Express overview](https://learn.microsoft.com/en-us/azure/container-apps/express-overview)).
+
+## 1. Variablen setzen
+
+Platzhalter `<...>` durch die echten Werte ersetzen. `ES_PW` und `UI_CLIENT_SECRET` sind neu und frei wählbar, z. B.
+mit `openssl rand -hex 16` erzeugen. Die Cloud Shell trennt nach rund 20 Minuten ohne Eingabe,
+dann sind die Variablen weg: diesen Schritt mit denselben Werten wiederholen.
+
+```bash
+az account set --subscription "Azure for Students"
+
+RESOURCE_GROUP="d-rg-blog-system"
+CONTAINERAPPS_ENV="d-ce-blog"
+MYSQL_SERVER_NAME="d-mysql-blog-28576"
+DOMAIN="whitestone-31e69687.polandcentral.azurecontainerapps.io"
+KEYCLOAK_URL="d-ca-blog-keycloak.$DOMAIN"
+BACKEND_URL="d-ca-blog-backend.$DOMAIN"
+ES_URL="d-ca-blog-elastic.$DOMAIN"
+UI_URL="d-ca-blog-ui.$DOMAIN"
+IMAGE="ghcr.io/michael-hftm"
+
+KEYCLOAK_ADMIN_PW='<KEYCLOAK_ADMIN_PW>'
+ES_PW='<ES_PW>'
+UI_CLIENT_SECRET='<UI_CLIENT_SECRET>'
+```
+
+## 2. MySQL starten
+
+```bash
+az mysql flexible-server start -g "$RESOURCE_GROUP" -n "$MYSQL_SERVER_NAME"
+```
+
+## 3. Images mit festen Tags pushen (lokal)
+
+**Lokal in Git Bash im Projektordner**, Docker Desktop muss laufen.
+
+```bash
+IMAGE="ghcr.io/michael-hftm"
+docker login ghcr.io -u michael-hftm   # Passwort: GitHub-Token mit write:packages
+
+./mvnw clean package -DskipTests -Dquarkus.container-image.tag=0.1
+docker push "$IMAGE/blog-backend:0.1"
+
+docker build --platform linux/amd64 -t "$IMAGE/blog-ui:0.1" ./blog-ui
+docker push "$IMAGE/blog-ui:0.1"
+```
+
+## 4. Elasticsearch deployen
+
+Ab hier wieder in der Cloud Shell.
+
+TLS übernimmt der Ingress, darum ist es in Elasticsearch selbst aus. `ALLOW__MMAP=false`, weil sich
+`vm.max_map_count` auf einer verwalteten Plattform nicht setzen lässt.
+
+```bash
+az containerapp create \
+    --name "d-ca-blog-elastic" \
+    --resource-group "$RESOURCE_GROUP" \
+    --environment "$CONTAINERAPPS_ENV" \
+    --image docker.io/elastic/elasticsearch:9.3.2 \
+    --cpu 1.0 --memory 2.0Gi \
+    --min-replicas 1 --max-replicas 1 \
+    --ingress external --target-port 9200 \
+    --secrets elastic-password="$ES_PW" \
+    --env-vars \
+        ELASTIC_PASSWORD=secretref:elastic-password \
+        ES_JAVA_OPTS="-Xms512m -Xmx512m" \
+        ES_SETTING_DISCOVERY_TYPE=single-node \
+        ES_SETTING_XPACK_SECURITY_ENABLED=true \
+        ES_SETTING_XPACK_SECURITY_HTTP_SSL_ENABLED=false \
+        ES_SETTING_XPACK_SECURITY_TRANSPORT_SSL_ENABLED=false \
+        ES_SETTING_NODE_STORE_ALLOW__MMAP=false
+```
+
+Prüfen, der Start dauert etwa eine Minute. **Erst weitermachen, wenn beides stimmt:**
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "https://$ES_URL"        # 401: ohne Passwort kein Zugriff
+curl -s -u "elastic:$ES_PW" "https://$ES_URL/_cluster/health"     # "status":"green" oder "yellow"
+
+# bei Problemen
+az containerapp logs show -g "$RESOURCE_GROUP" -n d-ca-blog-elastic --tail 100
+```
+
+## 5. Backend aktualisieren
+
+```bash
+az containerapp secret set -g "$RESOURCE_GROUP" -n d-ca-blog-backend \
+    --secrets elastic-password="$ES_PW"
+
+az containerapp update \
+    --name "d-ca-blog-backend" \
+    --resource-group "$RESOURCE_GROUP" \
+    --image "$IMAGE/blog-backend:0.1" \
+    --set-env-vars \
+        QUARKUS_HIBERNATE_SEARCH_ORM_ELASTICSEARCH_HOSTS="$ES_URL:443" \
+        QUARKUS_HIBERNATE_SEARCH_ORM_ELASTICSEARCH_PROTOCOL=https \
+        QUARKUS_HIBERNATE_SEARCH_ORM_ELASTICSEARCH_USERNAME=elastic \
+        QUARKUS_HIBERNATE_SEARCH_ORM_ELASTICSEARCH_PASSWORD=secretref:elastic-password
+```
+
+```bash
+curl -s "https://$BACKEND_URL/q/health"                       # alles UP, "indexedBlogs" = Anzahl Blogs
+curl -s "https://$BACKEND_URL/blogs?searchString=jedi"        # Treffer mit Highlights
+
+# bei Problemen
+az containerapp logs show -g "$RESOURCE_GROUP" -n d-ca-blog-backend --tail 100
+```
+
+## 6. Keycloak-Client für die UI anlegen
+
+Keycloak zuerst wecken, es skaliert auf 0:
+
+```bash
+curl -s --max-time 180 -o /dev/null -w "%{http_code}\n" "https://$KEYCLOAK_URL/realms/blog"   # 200
+
+KC_TOKEN=$(curl -s "https://$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
+    -d client_id=admin-cli -d grant_type=password -d username=admin \
+    --data-urlencode "password=$KEYCLOAK_ADMIN_PW" | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+
+curl -s -w "%{http_code}\n" "https://$KEYCLOAK_URL/admin/realms/blog/clients" \
+    -H "Authorization: Bearer $KC_TOKEN" -H "Content-Type: application/json" -d @- <<JSON
+{
+  "clientId": "blog-ui",
+  "secret": "$UI_CLIENT_SECRET",
+  "publicClient": false,
+  "standardFlowEnabled": true,
+  "directAccessGrantsEnabled": false,
+  "redirectUris": ["https://$UI_URL/login/oauth2/code/keycloak"],
+  "attributes": {
+    "post.logout.redirect.uris": "https://$UI_URL/",
+    "pkce.code.challenge.method": "S256"
+  }
+}
+JSON
+```
+
+`201` heisst angelegt. Bei `409` gibt es den Client schon, dann Secret und Redirect-URI in der Admin Console anpassen.
+
+## 7. Web-UI deployen
+
+`SERVER_FORWARD_HEADERS_STRATEGY` ist nötig, damit die UI hinter dem Ingress `https` in die Redirect-URI schreibt.
+Maximal ein Replikat, weil Sessions und Tokens im Speicher liegen.
+
+```bash
+az containerapp create \
+    --name "d-ca-blog-ui" \
+    --resource-group "$RESOURCE_GROUP" \
+    --environment "$CONTAINERAPPS_ENV" \
+    --image "$IMAGE/blog-ui:0.1" \
+    --cpu 0.5 --memory 1.0Gi \
+    --min-replicas 0 --max-replicas 1 \
+    --ingress external --target-port 8090 \
+    --secrets ui-client-secret="$UI_CLIENT_SECRET" \
+    --env-vars \
+        BLOG_BACKEND_URL="https://$BACKEND_URL" \
+        BLOG_KEYCLOAK_ISSUER="https://$KEYCLOAK_URL/realms/blog" \
+        BLOG_UI_CLIENT_SECRET=secretref:ui-client-secret \
+        SERVER_FORWARD_HEADERS_STRATEGY=framework
+
+echo "https://$UI_URL"
+```
+
+Im Browser prüfen: Liste, Suche, Login, Blog erstellen und wiederfinden, Logout.
+
+## 8. Kosten: pausieren und wieder starten
+
+Elasticsearch läuft sonst rund um die Uhr. Der Index liegt nur im Container und geht beim Pausieren verloren, das
+Backend baut ihn beim Start neu auf.
+
+```bash
+# Pausieren
+az containerapp update -g "$RESOURCE_GROUP" -n d-ca-blog-elastic --min-replicas 0
+az mysql flexible-server stop -g "$RESOURCE_GROUP" -n "$MYSQL_SERVER_NAME"
+
+# Starten, in dieser Reihenfolge
+az mysql flexible-server start -g "$RESOURCE_GROUP" -n "$MYSQL_SERVER_NAME"
+az containerapp update -g "$RESOURCE_GROUP" -n d-ca-blog-elastic --min-replicas 1
+curl -s -u "elastic:$ES_PW" "https://$ES_URL/_cluster/health"
+curl -s "https://$BACKEND_URL/q/health"
+```
+
+Zeigt der Health-Check danach einen Fehler beim Suchindex, lief das Backend noch mit dem alten Index. Dann neu starten:
+
+```bash
+REVISION=$(az containerapp show -g "$RESOURCE_GROUP" -n d-ca-blog-backend --query properties.latestRevisionName -o tsv)
+az containerapp revision restart -g "$RESOURCE_GROUP" -n d-ca-blog-backend --revision "$REVISION"
+```
