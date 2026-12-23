@@ -21,6 +21,18 @@
 
         <!--/* th:text escaped den Inhalt, Zeilenumbrüche bleiben per CSS (white-space) erhalten */-->
         <p class="blog-content" th:text="${blog.content}">Inhalt</p>
+
+        <!--/* canEdit/canDelete berechnet der Controller (BlogPermissions), entschieden wird im Backend */-->
+        <footer class="actions" th:if="${canEdit or canDelete}">
+            <a th:if="${canEdit}" th:href="@{/blogs/{id}/edit(id=${blog.id})}" role="button"
+               class="outline">Bearbeiten</a>
+            <!--/* hx-boost schickt das Formular per htmx, so greift hx-confirm; ohne JavaScript
+                   ist es ein normales POST-Formular (dann ohne Rückfrage) */-->
+            <form th:if="${canDelete}" th:action="@{/blogs/{id}/delete(id=${blog.id})}" method="post"
+                  hx-boost="true" th:hx-confirm="|Blog „${blog.title}“ wirklich löschen?|">
+                <button type="submit" class="secondary">Löschen</button>
+            </form>
+        </footer>
     </article>
 
     <section>

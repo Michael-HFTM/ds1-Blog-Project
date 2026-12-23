@@ -6,7 +6,10 @@
 </head>
 <body>
 <main class="container">
-    <h1>Blogs</h1>
+    <div class="title-row">
+        <h1>Blogs</h1>
+        <a th:if="${canCreate}" th:href="@{/blogs/new}" role="button">Neuer Blog</a>
+    </div>
 
     <!--/* Live-Suche: htmx lädt bei jeder Eingabe (300 ms Pause) nur #results neu und schreibt die
            URL in die History. Ohne JavaScript schickt Enter das Formular ganz normal ab. */-->
