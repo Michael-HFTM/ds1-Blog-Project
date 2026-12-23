@@ -24,6 +24,15 @@ public class BlogRepository implements PanacheRepository<Blog> {
     SearchSession searchSession;
 
     /**
+     * Loads a blog together with its comments and their users in one query. Mapping the comments
+     * later would otherwise run one extra query per comment (N+1) and fail outside a session.
+     */
+    public Optional<Blog> findByIdWithComments(Long id) {
+        return find("from Blog b left join fetch b.comments c left join fetch c.author"
+                + " where b.id = ?1", id).firstResultOptional();
+    }
+
+    /**
      * Builds the full-text query for the blog list, answered by Elasticsearch instead of MySQL.
      * Returns a {@link SearchQuery} instead of a List so that the caller decides about paging.
      * Hibernate Search loads the hits from the database afterwards, so callers get managed

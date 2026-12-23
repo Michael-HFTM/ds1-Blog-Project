@@ -7,7 +7,7 @@ An interactive version of this overview is available in the [Swagger UI](http://
 | Method   | Path          | Success            | Description                                              |
 |----------|---------------|--------------------|----------------------------------------------------------|
 | `GET`    | `/blogs`      | `200`              | List blogs, paged, optionally as full-text search and filtered by author |
-| `GET`    | `/blogs/{id}` | `200`              | A single blog                                             |
+| `GET`    | `/blogs/{id}` | `200`              | A single blog with its comments                           |
 | `POST`   | `/blogs`      | `201` + `Location` | Create a blog                                        |
 | `PATCH`  | `/blogs/{id}` | `200`              | Partial update; only the fields present in the body change |
 | `DELETE` | `/blogs/{id}` | `204`              | Delete a blog and its comments                           |
@@ -22,11 +22,16 @@ and no field leaks into the API by accident:
 |-----------------|-----------------------------|-----------------------------|
 | `NewBlogDto`    | Request body of `POST`      | `title`, `content` (both required) |
 | `UpdateBlogDto` | Request body of `PATCH`     | `title`, `content` (both optional) |
-| `BlogDto`       | Response of every blog endpoint | `id`, `title`, `content` |
+| `BlogDto`       | Response of the list, `POST` and `PATCH` | `id`, `title`, `content` |
+| `BlogDetailDto` | Response of `GET /blogs/{id}` | `id`, `title`, `content`, `comments` |
+| `CommentDto`    | Element of `BlogDetailDto.comments` | `id`, `message`, `author` (name of the user) |
 
 What is released: `BlogDto` exposes `id`, `title` and `content`. The entity's `author` stays internal
-(it can only be used as a filter, see below), and comments are not part of it: the entity knows its
-comments only for the search index, there is no REST endpoint for comments yet. The request DTOs drop `id` and `author` on purpose, both are set by the server, so a
+(it can only be used as a filter, see below). Comments are only part of the detail view
+`BlogDetailDto`, oldest first: the search also finds blogs through their comments, and a client
+opening such a hit should see why it matched. The list stays without comments, so a page of hits does
+not drag all of them along. Of the commenting user only the name is released, the email address stays
+internal. Comments cannot be created over the API yet, there is no endpoint for them. The request DTOs drop `id` and `author` on purpose, both are set by the server, so a
 client cannot set or overwrite them.
 
 The mapping is written by hand, one static factory per direction, no mapping framework:
@@ -37,6 +42,9 @@ The mapping is written by hand, one static factory per direction, no mapping fra
 - `BlogDto.from(Blog)` maps a stored blog to the response, and the `from(List<Blog>)` overload does
   the same for the paged list, so `GET /blogs` re-wraps the `PagedResponse` with mapped items and
   the unchanged `meta`.
+- `BlogDetailDto.from(Blog)` expects the comments to be loaded: `BlogService.getBlogWithComments`
+  reads the blog, its comments and their users with one `join fetch` query instead of one extra
+  query per comment.
 
 Validation stays on the entity (`@NotBlank`): `POST` validates the mapped `Blog`, `PATCH` validates
 the merged one, so both paths share one set of rules.
