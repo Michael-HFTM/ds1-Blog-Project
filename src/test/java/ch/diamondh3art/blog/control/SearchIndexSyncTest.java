@@ -40,6 +40,21 @@ class SearchIndexSyncTest {
     }
 
     @Test
+    void updatedTitleReplacesTheOldOneInTheIndex() {
+        // Arrange
+        String oldMarker = marker();
+        String newMarker = marker();
+        Blog blog = blogService.addBlog(new Blog(oldMarker, "Der Titel wird gleich geändert"));
+
+        // Act: a patch only carries the changed field
+        blogService.updateBlog(blog.getId(), new Blog(newMarker, null));
+
+        // Assert
+        assertEquals(0, hitsFor(oldMarker));
+        assertEquals(1, hitsFor(newMarker));
+    }
+
+    @Test
     void deletedBlogDisappearsTogetherWithItsComments() {
         // Arrange
         String titleMarker = marker();
