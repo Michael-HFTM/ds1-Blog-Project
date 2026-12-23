@@ -10,12 +10,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * Pages for reading: the search on {@code /}.
+ * Pages for reading: the search on {@code /} and the detail of a blog.
  * <p>
  * htmx pattern: the same URL serves the full page and, for a request of htmx (header
  * {@code HX-Request}), only the fragment with the hits. Without JavaScript every form and link
@@ -63,5 +64,15 @@ public class BlogController {
         response.addHeader("Vary", HX_REQUEST);
         boolean fragmentOnly = htmxRequest != null && historyRestore == null;
         return fragmentOnly ? "blogs/list :: results" : "blogs/list";
+    }
+
+    /**
+     * A blog with its comments. An unknown id ends on the 404 page, see {@link ErrorPageAdvice};
+     * a non-numeric id does not match and gets the same page from Spring Boot's error handling.
+     */
+    @GetMapping("/blogs/{id:\\d+}")
+    public String detail(@PathVariable long id, Model model) {
+        model.addAttribute("blog", blogApiClient.get(id));
+        return "blogs/detail";
     }
 }
