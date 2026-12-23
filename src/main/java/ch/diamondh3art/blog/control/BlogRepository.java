@@ -33,29 +33,32 @@ public class BlogRepository implements PanacheRepository<Blog> {
      * @param author       only blogs of this username, matched regardless of case
      */
     public SearchQuery<Blog> search(Optional<String> searchString, Optional<String> author) {
-        Optional<String> term = searchString.map(String::strip).filter(s -> !s.isEmpty());
-        Optional<String> authorFilter = author.map(String::strip).filter(s -> !s.isEmpty());
+        Optional<String> term = searchString.map(String::strip)
+                .filter(stripped -> !stripped.isEmpty());
+        Optional<String> authorFilter = author.map(String::strip)
+                .filter(stripped -> !stripped.isEmpty());
 
         return searchSession.search(Blog.class)
-                .where(f -> f.bool().with(b -> {
+                .where(predicate -> predicate.bool().with(clauses -> {
                     // must: decides about the hit and contributes to the score
-                    b.must(term.isPresent()
-                            ? f.match()
+                    clauses.must(term.isPresent()
+                            ? predicate.match()
                                     .field("title").boost(TITLE_BOOST)
                                     .field("content")
                                     .field("comments.message")
                                     .matching(term.get())
                                     .fuzzy(MAX_EDIT_DISTANCE)
-                            : f.matchAll());
+                            : predicate.matchAll());
                     // filter: narrows the hits down without changing their score
-                    authorFilter.ifPresent(a -> b.filter(f.match().field("author").matching(a)));
+                    authorFilter.ifPresent(name ->
+                            clauses.filter(predicate.match().field("author").matching(name)));
                 }))
                 // without a search term every hit scores the same, so only the id gives an order.
                 // With one, the id breaks ties between equally relevant blogs - otherwise their
                 // order depends on Lucene segments and blogs could jump between pages
-                .sort(f -> term.isPresent()
-                        ? f.score().then().field("id")
-                        : f.field("id"))
+                .sort(sort -> term.isPresent()
+                        ? sort.score().then().field("id")
+                        : sort.field("id"))
                 .toQuery();
     }
 }
