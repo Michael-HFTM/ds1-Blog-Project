@@ -5,7 +5,7 @@ configuration in the Admin Console is needed.
 
 ## Setup
 
-1. **Hostname entry.** Keycloak announces itself as `http://keycloak:8180` (`KC_HOSTNAME_URL`), so
+1. **Hostname entry.** Keycloak announces itself as `http://keycloak:8180` (`KC_HOSTNAME`), so
    the token issuer (`iss`) is the same whether the token is requested from the host or from another
    container in `blog-nw`. For the host to resolve that name, add this line to your hosts file
    (`C:\Windows\System32\drivers\etc\hosts` on Windows, `/etc/hosts` on Linux/macOS):
