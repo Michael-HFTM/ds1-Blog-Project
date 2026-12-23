@@ -812,3 +812,126 @@ Zeigt der Health-Check danach einen Fehler beim Suchindex, lief das Backend noch
 REVISION=$(az containerapp show -g "$RESOURCE_GROUP" -n d-ca-blog-backend --query properties.latestRevisionName -o tsv)
 az containerapp revision restart -g "$RESOURCE_GROUP" -n d-ca-blog-backend --revision "$REVISION"
 ```
+
+
+# Nach Vertiefung: Versionen aktualisieren
+
+Keycloak 24.0.5 → 26.8.4, Elasticsearch 9.3.2 → 9.4.10, Backend mit Quarkus 3.40 LTS (Tag `0.2`). MySQL läuft in Azure
+schon auf 8.4, `blog-ui` bleibt auf `0.1`. Alles in der **Azure Cloud Shell (Bash)**, nur Schritt 2 lokal.
+
+> Keycloak startet mit **leerer Datenbank** und neu importiertem Realm. In der Admin Console angelegte Benutzer und
+> Änderungen gehen verloren, die Blogs bleiben (sie liegen in `blogdb`).
+
+## 1. Variablen setzen und MySQL starten
+
+`ES_PW`, `UI_CLIENT_SECRET` und `OIDC_SECRET` sind die **bisherigen** Werte.
+
+```bash
+az account set --subscription "Azure for Students"
+
+RESOURCE_GROUP="d-rg-blog-system"
+MYSQL_SERVER_NAME="d-mysql-blog-28576"
+DOMAIN="whitestone-31e69687.polandcentral.azurecontainerapps.io"
+KEYCLOAK_URL="d-ca-blog-keycloak.$DOMAIN"
+BACKEND_URL="d-ca-blog-backend.$DOMAIN"
+ES_URL="d-ca-blog-elastic.$DOMAIN"
+UI_URL="d-ca-blog-ui.$DOMAIN"
+IMAGE="ghcr.io/michael-hftm"
+
+KC_DB_PW='<KC_DB_PW>'
+KEYCLOAK_ADMIN_PW='<KEYCLOAK_ADMIN_PW>'
+OIDC_SECRET='<OIDC_CLIENT_SECRET>'
+ES_PW='<ES_PW>'
+UI_CLIENT_SECRET='<UI_CLIENT_SECRET>'
+
+az mysql flexible-server start -g "$RESOURCE_GROUP" -n "$MYSQL_SERVER_NAME"
+```
+
+## 2. Backend-Image pushen (lokal)
+
+**Lokal in Git Bash im Projektordner**, auf dem Stand mit den Updates. Docker Desktop muss laufen.
+
+```bash
+docker login ghcr.io -u michael-hftm   # Passwort: GitHub-Token mit write:packages
+./mvnw clean package -DskipTests -Dquarkus.container-image.tag=0.2
+docker push ghcr.io/michael-hftm/blog-backend:0.2
+```
+
+## 3. Keycloak aktualisieren
+
+`KC_HOSTNAME_URL` gibt es nicht mehr, neu heisst es `KC_HOSTNAME`. Der Admin-Benutzer war in der alten Datenbank und
+wird über `KC_BOOTSTRAP_ADMIN_*` neu angelegt.
+
+```bash
+# Datenbank leeren
+MYSQL_PWD="$KC_DB_PW" mysql -h "$MYSQL_SERVER_NAME.mysql.database.azure.com" -u kc_user     -e "DROP DATABASE kcdb; CREATE DATABASE kcdb;"
+
+az containerapp secret set -g "$RESOURCE_GROUP" -n d-ca-blog-keycloak     --secrets kc-admin-password="$KEYCLOAK_ADMIN_PW"
+
+az containerapp update     --name "d-ca-blog-keycloak"     --resource-group "$RESOURCE_GROUP"     --image quay.io/keycloak/keycloak:26.8.4     --min-replicas 1     --remove-env-vars KC_HOSTNAME_URL     --set-env-vars         KC_HOSTNAME="https://$KEYCLOAK_URL"         KC_BOOTSTRAP_ADMIN_USERNAME=admin         KC_BOOTSTRAP_ADMIN_PASSWORD=secretref:kc-admin-password
+```
+
+Der erste Start legt alle Tabellen an und dauert einige Minuten. **Erst weitermachen, wenn im Log
+`Keycloak 26.8.4 ... started` steht:**
+
+```bash
+az containerapp logs show -g "$RESOURCE_GROUP" -n d-ca-blog-keycloak --tail 50
+```
+
+## 4. Realm importieren
+
+```bash
+curl -sf -o blog-realm.json https://raw.githubusercontent.com/Michael-HFTM/ds1-Blog-Project/main/src/blog-realm.json
+
+# lokale Secrets und URLs durch die von Azure ersetzen
+OIDC_SECRET="$OIDC_SECRET" UI_CLIENT_SECRET="$UI_CLIENT_SECRET" UI_URL="$UI_URL" python3 - <<'PY'
+import json, os
+realm = json.load(open("blog-realm.json", encoding="utf-8"))
+clients = {client["clientId"]: client for client in realm["clients"]}
+clients["backend-service"]["secret"] = os.environ["OIDC_SECRET"]
+ui, url = clients["blog-ui"], "https://" + os.environ["UI_URL"]
+ui["secret"] = os.environ["UI_CLIENT_SECRET"]
+ui["rootUrl"] = url
+ui["redirectUris"] = [url + "/login/oauth2/code/keycloak"]
+ui["attributes"]["post.logout.redirect.uris"] = url + "/"
+json.dump(realm, open("blog-realm-azure.json", "w", encoding="utf-8"))
+PY
+
+KC_TOKEN=$(curl -s "https://$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
+    -d client_id=admin-cli -d grant_type=password -d username=admin \
+    --data-urlencode "password=$KEYCLOAK_ADMIN_PW" | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+
+curl -s -w "%{http_code}\n" "https://$KEYCLOAK_URL/admin/realms" \
+    -H "Authorization: Bearer $KC_TOKEN" -H "Content-Type: application/json" -d @blog-realm-azure.json
+
+rm blog-realm.json blog-realm-azure.json
+```
+
+`201` heisst importiert. Kontrolle mit einem Token, die Antwort muss ein `access_token` enthalten:
+
+```bash
+curl -s "https://$KEYCLOAK_URL/realms/blog/protocol/openid-connect/token"     -d client_id=backend-service --data-urlencode "client_secret=$OIDC_SECRET"     -d grant_type=password -d username=alice -d password=alice
+
+# Keycloak darf wieder auf 0 skalieren
+az containerapp update -g "$RESOURCE_GROUP" -n d-ca-blog-keycloak --min-replicas 0
+```
+
+## 5. Elasticsearch und Backend aktualisieren
+
+Zuerst Elasticsearch: der Index ist danach leer, das neue Backend baut ihn beim Start wieder auf.
+
+```bash
+az containerapp update -g "$RESOURCE_GROUP" -n d-ca-blog-elastic     --image docker.io/elastic/elasticsearch:9.4.10 --min-replicas 1
+
+# erst weiter, wenn hier "number" : "9.4.10" steht
+curl -s -u "elastic:$ES_PW" "https://$ES_URL"
+
+az containerapp update -g "$RESOURCE_GROUP" -n d-ca-blog-backend --image "$IMAGE/blog-backend:0.2"
+```
+
+```bash
+curl -s --max-time 180 "https://$BACKEND_URL/q/health"        # alles UP, "indexedBlogs" = Anzahl Blogs
+curl -s "https://$BACKEND_URL/blogs?searchString=jedi"        # Treffer mit Highlights
+```
+
+Im Browser prüfen: Login, Suche, Blog erstellen, Logout. Danach pausieren wie im vorherigen Kapitel, Schritt 8.
