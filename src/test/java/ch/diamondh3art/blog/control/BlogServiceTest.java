@@ -42,7 +42,7 @@ public class BlogServiceTest {
 
         // Act
         blogService.addBlog(blog);
-        PagedResponse<Blog> blogs = getBlogs(Optional.empty(), 0, 20);
+        PagedResponse<BlogHit> blogs = getBlogs(Optional.empty(), 0, 20);
 
         // Assert
         assertEquals(blogsBefore + 1, blogs.meta().totalCount());
@@ -56,15 +56,15 @@ public class BlogServiceTest {
         }
 
         // Act
-        PagedResponse<Blog> firstPage = getBlogs(Optional.empty(), 0, 2);
-        PagedResponse<Blog> secondPage = getBlogs(Optional.empty(), 1, 2);
+        PagedResponse<BlogHit> firstPage = getBlogs(Optional.empty(), 0, 2);
+        PagedResponse<BlogHit> secondPage = getBlogs(Optional.empty(), 1, 2);
 
         // Assert
         assertEquals(2, firstPage.data().size());
         assertEquals(2, firstPage.meta().count());
         assertEquals(2, secondPage.data().size());
-        assertTrue(firstPage.data().stream().map(Blog::getId).noneMatch(
-                id -> secondPage.data().stream().anyMatch(other -> other.getId().equals(id))));
+        assertTrue(firstPage.data().stream().map(hit -> hit.blog().getId()).noneMatch(id ->
+                secondPage.data().stream().anyMatch(other -> other.blog().getId().equals(id))));
     }
 
     @Test
@@ -75,7 +75,7 @@ public class BlogServiceTest {
         }
 
         // Act
-        PagedResponse<Blog> page = getBlogs(Optional.empty(), 0, 2);
+        PagedResponse<BlogHit> page = getBlogs(Optional.empty(), 0, 2);
 
         // Assert
         assertTrue(page.meta().totalCount() > page.data().size());
@@ -88,7 +88,7 @@ public class BlogServiceTest {
         blogService.addBlog(new Blog("Only Blog", "Somewhere on page zero"));
 
         // Act
-        PagedResponse<Blog> page = getBlogs(Optional.empty(), 9_999, 20);
+        PagedResponse<BlogHit> page = getBlogs(Optional.empty(), 9_999, 20);
 
         // Assert
         assertEquals(0, page.data().size());
@@ -103,11 +103,11 @@ public class BlogServiceTest {
         blogService.addBlog(new Blog("Unrelated Blog", "No marker here"));
 
         // Act
-        PagedResponse<Blog> found = getBlogs(Optional.of(unique), 0, 20);
+        PagedResponse<BlogHit> found = getBlogs(Optional.of(unique), 0, 20);
 
         // Assert
         assertEquals(1, found.meta().totalCount());
-        assertEquals(unique, found.data().get(0).getTitle());
+        assertEquals(unique, found.data().get(0).blog().getTitle());
     }
 
     @Test
@@ -117,7 +117,7 @@ public class BlogServiceTest {
         blogService.addBlog(new Blog("Blog With Marker In Content", "The marker is " + unique));
 
         // Act
-        PagedResponse<Blog> found = getBlogs(Optional.of(unique.toUpperCase()), 0, 20);
+        PagedResponse<BlogHit> found = getBlogs(Optional.of(unique.toUpperCase()), 0, 20);
 
         // Assert
         assertEquals(1, found.meta().totalCount());
@@ -130,7 +130,7 @@ public class BlogServiceTest {
         long total = getBlogs(Optional.empty(), 0, 20).meta().totalCount();
 
         // Act
-        PagedResponse<Blog> blogs = getBlogs(Optional.of("   "), 0, 20);
+        PagedResponse<BlogHit> blogs = getBlogs(Optional.of("   "), 0, 20);
 
         // Assert
         assertEquals(total, blogs.meta().totalCount());
@@ -317,7 +317,7 @@ public class BlogServiceTest {
     }
 
     /** BlogService.getBlogs without author filter, the filter is covered in BlogSearchTest. */
-    private PagedResponse<Blog> getBlogs(Optional<String> searchString, int page, int size) {
+    private PagedResponse<BlogHit> getBlogs(Optional<String> searchString, int page, int size) {
         return blogService.getBlogs(searchString, Optional.empty(), page, size);
     }
 }

@@ -22,26 +22,31 @@ and no field leaks into the API by accident:
 |-----------------|-----------------------------|-----------------------------|
 | `NewBlogDto`    | Request body of `POST`      | `title`, `content` (both required) |
 | `UpdateBlogDto` | Request body of `PATCH`     | `title`, `content` (both optional) |
-| `BlogDto`       | Response of the list, `POST` and `PATCH` | `id`, `title`, `content` |
+| `BlogDto`       | Response of `POST` and `PATCH` | `id`, `title`, `content` |
+| `BlogHitDto`    | Element of the list `GET /blogs` | `id`, `title`, `content`, `highlights` (only with search term) |
 | `BlogDetailDto` | Response of `GET /blogs/{id}` | `id`, `title`, `content`, `comments` |
 | `CommentDto`    | Element of `BlogDetailDto.comments` | `id`, `message`, `author` (name of the user) |
 
 What is released: `BlogDto` exposes `id`, `title` and `content`. The entity's `author` stays internal
-(it can only be used as a filter, see below). Comments are only part of the detail view
-`BlogDetailDto`, oldest first: the search also finds blogs through their comments, and a client
-opening such a hit should see why it matched. The list stays without comments, so a page of hits does
-not drag all of them along. Of the commenting user only the name is released, the email address stays
-internal. Comments cannot be created over the API yet, there is no endpoint for them. The request DTOs drop `id` and `author` on purpose, both are set by the server, so a
-client cannot set or overwrite them.
+(it can only be used as a filter, see below). The search also finds blogs through their comments, so
+a search hit (`BlogHitDto`) shows the matching passages as `highlights`, a comment included, see
+[Highlights](#highlights). The complete comments, oldest first, are only part of the detail view
+`BlogDetailDto`, so a page of hits does not drag all of them along. Of the commenting user only the
+name is released, the email address stays internal. Comments cannot be created over the API yet,
+there is no endpoint for them.
+
+The request DTOs drop `id` and `author` on purpose, both are set by the server, so a client cannot
+set or overwrite them.
 
 The mapping is written by hand, one static factory per direction, no mapping framework:
 
 - `NewBlogDto.toBlog()` and `UpdateBlogDto.toBlogPatch()` turn a request body into a `Blog` that is
   passed on to `BlogService`. The patch carrier is an unmanaged `Blog` whose null fields mean
   "not sent, keep the stored value", the merge itself happens in `BlogService.updateBlog`.
-- `BlogDto.from(Blog)` maps a stored blog to the response, and the `from(List<Blog>)` overload does
-  the same for the paged list, so `GET /blogs` re-wraps the `PagedResponse` with mapped items and
-  the unchanged `meta`.
+- `BlogDto.from(Blog)` maps a stored blog to the response of `POST` and `PATCH`.
+- `BlogHitDto.from(List<BlogHit>)` maps the search hits of the list, so `GET /blogs` re-wraps the
+  `PagedResponse` with mapped items and the unchanged `meta`. A `BlogHit` is the blog plus its
+  highlights, both come out of one search query.
 - `BlogDetailDto.from(Blog)` expects the comments to be loaded: `BlogService.getBlogWithComments`
   reads the blog, its comments and their users with one `join fetch` query instead of one extra
   query per comment.
@@ -78,7 +83,7 @@ GET /blogs?searchString=jedi&author=bob&page=1&size=5
 ```
 ```json
 {
-  "data": [ { "id": 6, "title": "...", "content": "..." } ],
+  "data": [ { "id": 6, "title": "...", "content": "...", "highlights": { "title": ["The <em>Jedi</em> Order"] } } ],
   "meta": { "totalCount": 42, "pageCount": 9, "page": 1, "size": 5, "count": 5 }
 }
 ```
@@ -90,6 +95,37 @@ can be paged through (a limit of Elasticsearch), a deeper page that would still 
 `400`.<br>
 With `searchString` the records are ordered by relevance, equally relevant ones by `id`, so paging
 stays stable. Without it they are ordered by `id`.
+
+### Highlights
+
+With `searchString`, every hit shows **why** it matched. `highlights` maps each matching field to up
+to three passages, the words the search matched are wrapped in `<em>`. Fields without a match are left
+out, and without search term the whole property is missing:
+
+```http
+GET /blogs?searchString=skill
+```
+```json
+{
+  "data": [ {
+    "id": 2, "title": "I was denied the title of Jedi Master.", "content": "They say im not ready. ...",
+    "highlights": { "comments": ["<em>Skill</em> issue."] }
+  } ],
+  "meta": { "totalCount": 1, "pageCount": 1, "page": 0, "size": 20, "count": 1 }
+}
+```
+
+| Key        | Source                                  |
+|------------|-----------------------------------------|
+| `title`    | Title of the blog                       |
+| `content`  | Content of the blog                     |
+| `comments` | Texts of the comments, one passage per matching comment |
+
+The marks follow the search, not the literal input: word forms and typos are marked as well, a
+search for `Lichtschwert` marks `<em>Lichtschwerter</em>`. The passages are HTML-escaped before the
+`<em>` tags are added, so markup that a user typed (`<b>`) arrives as text (`&lt;b&gt;`) and the
+passages can be inserted into a web page as they are. A passage does not say which comment it came
+from, the complete comments are in `GET /blogs/{id}`.
 
 ## Creating a blog
 

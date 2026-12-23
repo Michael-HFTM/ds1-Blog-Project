@@ -35,7 +35,7 @@ The full-text search has two test classes of its own:
 
 | Class | Covers |
 |-------|--------|
-| `BlogSearchTest` | Title hit ranks above content hit, one typo is tolerated but not two, German word forms and umlauts (parameterized: `Haus`, `Häuser`, `Häusern`, `Haeuser`, ...), stop words, author filter, stable and complete paging through equally relevant hits |
+| `BlogSearchTest` | Title hit ranks above content hit, one typo is tolerated but not two, German word forms and umlauts (parameterized: `Haus`, `Häuser`, `Häusern`, `Haeuser`, ...), stop words, author filter, stable and complete paging through equally relevant hits, highlights (only the matching field, word forms marked, HTML escaped, none without search term) |
 | `SearchIndexSyncTest` | The index follows the database: a new comment makes its blog findable, a changed title replaces the old one, a deleted blog disappears together with its comments |
 
 The database and the index are shared by all tests of a run. Every test therefore writes its blogs
@@ -43,7 +43,7 @@ under a random author of its own (or with a random marker word) and filters by i
 like `Haus` only ever meet the blogs of the running test. The test profile sets
 `indexing.plan.synchronization.strategy=sync`, so a blog is searchable as soon as the service
 method returns, no waiting or retrying is needed. `BlogResourceTest` checks the ranking, the
-`author` parameter and the typo tolerance once more over HTTP.
+`author` parameter, the typo tolerance and the highlights of a comment hit once more over HTTP.
 
 ## Black box tests against the packaged application
 

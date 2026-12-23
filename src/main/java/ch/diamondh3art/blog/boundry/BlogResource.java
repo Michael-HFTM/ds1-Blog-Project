@@ -2,8 +2,10 @@ package ch.diamondh3art.blog.boundry;
 
 import ch.diamondh3art.blog.boundry.dto.BlogDetailDto;
 import ch.diamondh3art.blog.boundry.dto.BlogDto;
+import ch.diamondh3art.blog.boundry.dto.BlogHitDto;
 import ch.diamondh3art.blog.boundry.dto.NewBlogDto;
 import ch.diamondh3art.blog.boundry.dto.UpdateBlogDto;
+import ch.diamondh3art.blog.control.BlogHit;
 import ch.diamondh3art.blog.control.BlogService;
 import ch.diamondh3art.blog.entity.Blog;
 import io.quarkus.logging.Log;
@@ -51,11 +53,14 @@ public class BlogResource {
             description = "With searchString the blogs are ranked by relevance: title, content and "
                     + "comments are searched, a hit in the title weighs more, German word forms "
                     + "and one typo per word are tolerated. Without it all blogs are listed by id. "
-                    + "author narrows the result down to the blogs of one username.")
-    // PagedResponse<BlogDto> is erased at runtime, so the item schema has to be spelled out
+                    + "author narrows the result down to the blogs of one username. Each search "
+                    + "hit carries highlights: the matching passages per field, also from "
+                    + "comments, with the matched words in <em>.")
+    // PagedResponse<BlogHitDto> is erased at runtime, so the item schema has to be spelled out
     @APIResponse(responseCode = "200", content = @Content(schema = @Schema(name = "BlogPage",
             properties = {
-                    @SchemaProperty(name = "data", type = SchemaType.ARRAY, implementation = BlogDto.class),
+                    @SchemaProperty(name = "data", type = SchemaType.ARRAY,
+                            implementation = BlogHitDto.class),
                     @SchemaProperty(name = "meta", implementation = PagedResponse.PageMeta.class)
             })))
     @APIResponse(responseCode = "400", ref = ERROR)
@@ -65,8 +70,8 @@ public class BlogResource {
             @QueryParam("author") Optional<String> author,
             @QueryParam("page") @DefaultValue("0") int page,
             @QueryParam("size") @DefaultValue("20") int size) {
-        PagedResponse<Blog> blogs = blogService.getBlogs(searchString, author, page, size);
-        return Response.ok(new PagedResponse<>(BlogDto.from(blogs.data()), blogs.meta())).build();
+        PagedResponse<BlogHit> hits = blogService.getBlogs(searchString, author, page, size);
+        return Response.ok(new PagedResponse<>(BlogHitDto.from(hits.data()), hits.meta())).build();
     }
 
     @GET

@@ -22,7 +22,7 @@ The currently implemented features are:
   - Full-text search with Hibernate Search and Elasticsearch (see [Full-text search](#full-text-search)):
     relevance ranking, typo tolerance, German word forms and umlauts, title boost, author filter
   - Paging with meta data on the list endpoint
-  - Blog detail with its comments, so a hit found through a comment shows why it matched
+  - Search hits with highlights (the matching passages, comments included), blog detail with all comments
   - Bean Validation and a uniform JSON error format
   - Own request/response DTOs instead of the entity (see [DTOs and mapping](docs/rest-api.md#dtos-and-mapping))
   - CORS enabled for browser clients
@@ -253,7 +253,8 @@ That is why `Haus`, `Häuser`, `Häusern`, `Haeuser` and `HAUS` all find "Die H�
   `indexing.plan.synchronization.strategy=sync`, so a blog is searchable right after the commit.
 
 **The query.** `BlogRepository.search` builds the query, `BlogService.getBlogs` adds the paging
-(simplified, the real code leaves out the clauses for an empty search term or author):
+(simplified, the real code leaves out the clauses for an empty search term or author, and selects
+the highlights next to the entity):
 
 ```java
 searchSession.search(Blog.class)
@@ -267,6 +268,9 @@ searchSession.search(Blog.class)
             clauses.filter(predicate.match().field("author").matching(author));
         }))
         .sort(sort -> sort.score().then().field("id")) // relevance, ties by id
+        .highlighter(highlighter -> highlighter.unified()
+                .tag("<em>", "</em>")
+                .encoder(HighlighterEncoder.HTML))     // escape the text, then mark
         .fetch(page * size, size);
 ```
 
@@ -276,15 +280,20 @@ searchSession.search(Blog.class)
 - **Typos:** `fuzzy(1)` accepts one inserted, missing, replaced or swapped letter per word
   (`Mastr` → `Master`, `Raumstatoin` → `Raumstation`). Two would also match unrelated short words
   (`Jedi` ↔ `Jade`, `Haus` ↔ `Hand`). Even one edit can do that for very short words (`Haus` ↔
-  `Maus`), Lucene weights a fuzzy variant lower than the exact
-  word, so exact hits usually rank first.
+  `Maus`), Lucene weights a fuzzy variant lower than the exact word, so exact hits usually rank
+  first.
 - **Author filter:** `filter` instead of `must`, so it narrows the hits down without changing
   their score.
 - **Paging:** `fetch(offset, limit)` returns the hits of one page and the total hit count of all
   pages. Elasticsearch only pages through the first 10 000 hits (`index.max_result_window`), a page
   beyond that returns `400` as long as there are hits there.
-- **Loading:** Elasticsearch only returns ids and scores, Hibernate Search then loads the entities
-  from MySQL, so the response always shows the current database state.
+- **Highlights:** Elasticsearch also returns the passages that matched per field, so every hit
+  shows why it was found, also when the match is in a comment (`"highlights": {"comments":
+  ["<em>Skill</em> issue."]}`). The HTML encoder escapes the text before the `<em>` tags are added,
+  markup a user typed into a comment cannot reach a client as markup. Details in
+  [REST API](docs/rest-api.md#highlights).
+- **Loading:** Elasticsearch returns ids, scores and highlights, Hibernate Search then loads the
+  entities from MySQL, so the response always shows the current database state.
 
 ## Lucene vs. Elasticsearch
 
