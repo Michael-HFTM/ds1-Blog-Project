@@ -32,7 +32,7 @@
                 <span th:if="${query.search}"
                       th:text="|${blogPage.meta.totalCount} Treffer für „${query.searchString}“|">3 Treffer</span>
                 <span th:unless="${query.search}"
-                      th:text="|${blogPage.meta.totalCount} Blogs|">3 Blogs</span>
+                      th:text="${blogPage.meta.totalCount == 1} ? '1 Blog' : |${blogPage.meta.totalCount} Blogs|">3 Blogs</span>
                 <th:block th:if="${query.filtered}">
                     von <strong th:text="${query.author}">bob</strong>
                     (<a th:href="${query.urlWithoutAuthor()}" th:hx-get="${query.urlWithoutAuthor()}"
