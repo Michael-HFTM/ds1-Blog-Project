@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title>Blogs</title>
+</head>
+<body>
+<main class="container">
+    <h1>Blogs</h1>
+
+    <!--/* Live-Suche: htmx lädt bei jeder Eingabe (300 ms Pause) nur #results neu und schreibt die
+           URL in die History. Ohne JavaScript schickt Enter das Formular ganz normal ab. */-->
+    <form id="search-form" role="search" th:action="@{/}" method="get"
+          hx-get="/" hx-target="#results" hx-push-url="true"
+          hx-trigger="input changed delay:300ms from:#searchString, search from:#searchString, submit">
+        <input type="search" id="searchString" name="searchString" th:value="${query.searchString}"
+               placeholder="Titel, Inhalt oder Kommentar, z. B. Jedi" aria-label="Suchbegriff"
+               autocomplete="off" autofocus>
+    </form>
+
+    <section id="results" th:fragment="results" aria-live="polite">
+        <!--/* Der Autor-Filter gehört zum Suchformular, steht aber im Fragment: so setzt bzw. entfernt
+               ihn jeder htmx-Austausch mit, und er bleibt beim Weitertippen erhalten. */-->
+        <input type="hidden" name="author" form="search-form" th:if="${query.filtered}" th:value="${query.author}">
+        <p class="flash error" th:if="${backendError}" th:text="${backendError}">Fehler</p>
+
+        <th:block th:if="${blogPage}">
+            <p class="meta">
+                <span th:if="${query.search}"
+                      th:text="|${blogPage.meta.totalCount} Treffer für „${query.searchString}“|">3 Treffer</span>
+                <span th:unless="${query.search}"
+                      th:text="|${blogPage.meta.totalCount} Blogs|">3 Blogs</span>
+                <th:block th:if="${query.filtered}">
+                    von <strong th:text="${query.author}">bob</strong>
+                    (<a th:href="${query.urlWithoutAuthor()}" th:hx-get="${query.urlWithoutAuthor()}"
+                        hx-target="#results" hx-push-url="true">alle Autoren</a>)
+                </th:block>
+            </p>
+
+            <p th:if="${blogPage.empty}">
+                <th:block th:if="${query.search}">Keine Treffer. Vielleicht hilft ein anderes Wort?</th:block>
+                <th:block th:unless="${query.search}">Noch keine Blogs vorhanden.</th:block>
+            </p>
+
+            <article class="hit" th:each="hit : ${blogPage.data}">
+                <header>
+                    <h3>
+                        <!--/* Highlights mit th:utext: das Backend hat den Text bereits HTML-escaped und
+                               setzt nur <em> um die gefundenen Wörter. Alles andere (Titel ohne Treffer,
+                               Inhalt, Autor) geht über th:text und wird hier escaped. Kein XSS. */-->
+                        <a th:href="@{/blogs/{id}(id=${hit.id})}" class="highlights"
+                           th:if="${#lists.size(hit.highlightsOf('title')) == 1}"
+                           th:utext="${hit.highlightsOf('title')[0]}">Titel mit <em>Treffer</em></a>
+                        <a th:href="@{/blogs/{id}(id=${hit.id})}"
+                           th:unless="${#lists.size(hit.highlightsOf('title')) == 1}"
+                           th:text="${hit.title}">Titel</a>
+                    </h3>
+                    <span class="meta">
+                        <th:block th:if="${hit.author}">von
+                            <a th:href="${query.urlForAuthor(hit.author)}" th:hx-get="${query.urlForAuthor(hit.author)}"
+                               hx-target="#results" hx-push-url="true" th:text="${hit.author}">bob</a>
+                        </th:block>
+                        <th:block th:unless="${hit.author}">ohne Autor</th:block>
+                    </span>
+                </header>
+
+                <th:block th:with="contentHighlights=${hit.highlightsOf('content')}">
+                    <p class="highlights" th:unless="${#lists.isEmpty(contentHighlights)}">
+                        <th:block th:each="passage, passageStat : ${contentHighlights}">
+                            <span th:utext="${passage}">… <em>Treffer</em> …</span><th:block th:unless="${passageStat.last}"> … </th:block>
+                        </th:block>
+                    </p>
+                    <p th:if="${#lists.isEmpty(contentHighlights)}"
+                       th:text="${#strings.abbreviate(hit.content, 240)}">Inhalt</p>
+                </th:block>
+
+                <footer class="highlights" th:unless="${#lists.isEmpty(hit.highlightsOf('comments'))}">
+                    <small>In Kommentaren:</small>
+                    <ul>
+                        <li th:each="passage : ${hit.highlightsOf('comments')}" th:utext="${passage}">
+                            <em>Skill</em> issue.
+                        </li>
+                    </ul>
+                </footer>
+            </article>
+
+            <nav class="pager" th:if="${blogPage.meta.pageCount > 1}" aria-label="Seiten">
+                <a th:if="${blogPage.meta.hasPrevious()}"
+                   th:href="${query.urlForPage(blogPage.meta.page - 1)}"
+                   th:hx-get="${query.urlForPage(blogPage.meta.page - 1)}"
+                   hx-target="#results" hx-push-url="true">← Zurück</a>
+                <span th:unless="${blogPage.meta.hasPrevious()}"></span>
+                <span class="meta"
+                      th:text="|Seite ${blogPage.meta.page + 1} von ${blogPage.meta.pageCount}|">Seite 1 von 3</span>
+                <a th:if="${blogPage.meta.hasNext()}"
+                   th:href="${query.urlForPage(blogPage.meta.page + 1)}"
+                   th:hx-get="${query.urlForPage(blogPage.meta.page + 1)}"
+                   hx-target="#results" hx-push-url="true">Weiter →</a>
+                <span th:unless="${blogPage.meta.hasNext()}"></span>
+            </nav>
+        </th:block>
+    </section>
+</main>
+</body>
+</html>
