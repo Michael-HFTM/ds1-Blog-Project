@@ -15,8 +15,8 @@ public class BlogRepository implements PanacheRepository<Blog> {
     /** A hit in the title counts three times as much as one in the content or a comment. */
     static final float TITLE_BOOST = 3f;
     /**
-     * One typo per word is tolerated ("Jedi Mastr" finds "Jedi Master"). Two would also turn
-     * short words into unrelated ones, e.g. "Haus" into "Maus" or "aus".
+     * One typo per word is tolerated ("Jedi Mastr" finds "Jedi Master"). Two would also match
+     * unrelated short words, e.g. "Jedi" and "Jade" or "Haus" and "Hand".
      */
     static final int MAX_EDIT_DISTANCE = 1;
 

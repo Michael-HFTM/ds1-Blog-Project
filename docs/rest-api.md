@@ -6,7 +6,7 @@ An interactive version of this overview is available in the [Swagger UI](http://
 
 | Method   | Path          | Success            | Description                                              |
 |----------|---------------|--------------------|----------------------------------------------------------|
-| `GET`    | `/blogs`      | `200`              | List blogs, paged and optionally filtered by a search term |
+| `GET`    | `/blogs`      | `200`              | List blogs, paged, optionally as full-text search and filtered by author |
 | `GET`    | `/blogs/{id}` | `200`              | A single blog                                             |
 | `POST`   | `/blogs`      | `201` + `Location` | Create a blog                                        |
 | `PATCH`  | `/blogs/{id}` | `200`              | Partial update; only the fields present in the body change |
@@ -24,9 +24,9 @@ and no field leaks into the API by accident:
 | `UpdateBlogDto` | Request body of `PATCH`     | `title`, `content` (both optional) |
 | `BlogDto`       | Response of every blog endpoint | `id`, `title`, `content` |
 
-What is released: `BlogDto` exposes `id`, `title` and `content`. The entity's `author` stays internal,
-and comments are not part of it, the relation is owned by `Comment` and there is no REST endpoint for
-comments yet. The request DTOs drop `id` and `author` on purpose, both are set by the server, so a
+What is released: `BlogDto` exposes `id`, `title` and `content`. The entity's `author` stays internal
+(it can only be used as a filter, see below), and comments are not part of it: the entity knows its
+comments only for the search index, there is no REST endpoint for comments yet. The request DTOs drop `id` and `author` on purpose, both are set by the server, so a
 client cannot set or overwrite them.
 
 The mapping is written by hand, one static factory per direction, no mapping framework:
@@ -43,19 +43,30 @@ the merged one, so both paths share one set of rules.
 
 ## Listing, searching and paging
 
-`GET /blogs` accepts three optional query parameters:
+`GET /blogs` accepts four optional query parameters:
 
 | Parameter      | Default | Meaning                                                              |
 |----------------|---------|----------------------------------------------------------------------|
-| `searchString` | –       | Case-insensitive substring match on title **or** content              |
+| `searchString` | –       | Full-text search in title, content and comments, ranked by relevance (see below) |
+| `author`       | –       | Only blogs of this username, case-insensitive                         |
 | `page`         | `0`     | Zero-based page index                                                 |
 | `size`         | `20`    | Records per page, between 1 and 100                                   |
+
+The search runs in Elasticsearch, see [Full-text search](../README.md#full-text-search) for setup
+and internals. What a client notices:
+
+- Several words are combined with **or**, a blog matching more of them ranks higher.
+- A hit in the **title** weighs three times as much as one in the content or a comment.
+- **German word forms and umlauts** match each other: `Haus`, `Häuser`, `Haeuser` find the same blog.
+  Stop words like `der`, `und` are ignored.
+- **One typo per word** is tolerated: `Jedi Mastr` finds `Jedi Master`.
+- A blank `searchString` counts as missing.
 
 The records are wrapped in a `data` property so that the response can carry meta data alongside
 them, without it a client could not tell how many records exist in total:
 
 ```http
-GET /blogs?searchString=jedi&page=1&size=5
+GET /blogs?searchString=jedi&author=bob&page=1&size=5
 ```
 ```json
 {
@@ -65,8 +76,12 @@ GET /blogs?searchString=jedi&page=1&size=5
 ```
 
 `totalCount` and `pageCount` refer to the *filtered* result, so they stay correct when
-`searchString` is used.<br>
-A page beyond the last one returns an empty `data` array rather than a 404. Records are always ordered by `id`.
+`searchString` or `author` is used.<br>
+A page beyond the last one returns an empty `data` array rather than a 404. Only the first 10 000 hits
+can be paged through (a limit of Elasticsearch), a deeper page that would still contain hits returns
+`400`.<br>
+With `searchString` the records are ordered by relevance, equally relevant ones by `id`, so paging
+stays stable. Without it they are ordered by `id`.
 
 ## Creating a blog
 

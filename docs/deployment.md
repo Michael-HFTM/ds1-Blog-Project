@@ -16,6 +16,14 @@ script with a higher version. In the container the data survives restarts of the
 Dev mode and tests never touch it: Quarkus Dev Services starts an empty throwaway MySQL (`mysql:8.0`)
 for them on every start, see [Testing](testing.md).
 
+## Search index
+Elasticsearch runs in the container `blog-elasticsearch` from `docker-compose.yml` (single node, security
+off, reachable from the host on `localhost:9200`). The backend container reaches it via
+`blog-elasticsearch:9200` (`%prod.quarkus.hibernate-search-orm.elasticsearch.hosts`) and waits for its
+healthcheck. There is no volume: the index is recreated on every start of the backend and filled from
+MySQL by `SearchIndexInitializer`, so losing the container loses nothing. Details in
+[Full-text search](../README.md#full-text-search).
+
 ---
 ## Production build with Docker
 In production mode the application runs as a container next to Keycloak, both in the Docker network `blog-nw`.
