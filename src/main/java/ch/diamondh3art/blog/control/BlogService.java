@@ -82,6 +82,12 @@ public class BlogService {
         return blog;
     }
 
+    /** Like {@link #getBlog}, but with the comments loaded, for the detail view. */
+    public Blog getBlogWithComments(Long id) {
+        return blogRepository.findByIdWithComments(id)
+                .orElseThrow(() -> ResponseException.notFound("Blog with id " + id + " not found"));
+    }
+
     public boolean isAuthor(Long id, String username) {
         return username.equals(getBlog(id).getAuthor());
     }

@@ -1,7 +1,11 @@
 package ch.diamondh3art.blog.boundry;
 
 import ch.diamondh3art.blog.control.BlogService;
+import ch.diamondh3art.blog.control.CommentService;
+import ch.diamondh3art.blog.control.UserService;
 import ch.diamondh3art.blog.entity.Blog;
+import ch.diamondh3art.blog.entity.Comment;
+import ch.diamondh3art.blog.entity.User;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.restassured.RestAssured;
@@ -21,6 +25,9 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,8 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * before and after a POST. Runs as admin unless a test says otherwise, so no Keycloak is needed.
  * Tests without a logged-in user live in {@link PublicBlogResourceTest}, because only those also
  * run against the packaged application.
- * Only {@link #foreignBlog} uses the service, because a blog of another user cannot be created
- * while a test runs as a single user.
+ * Only {@link #foreignBlog} and {@link #blogWithComments} use the services: a blog of another user
+ * cannot be created while a test runs as a single user, and comments have no endpoint yet.
  */
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -41,6 +48,10 @@ class BlogResourceTest {
 
     @Inject
     BlogService blogService;
+    @Inject
+    CommentService commentService;
+    @Inject
+    UserService userService;
 
     @Test
     @TestSecurity(user = "bob", roles = {"author", "reader"})
@@ -129,6 +140,7 @@ class BlogResourceTest {
 
         assertEquals("Testing", blog.getString("title"));
         assertEquals("Testing with Quarkus easy!", blog.getString("content"));
+        assertTrue(blog.getJsonArray("comments").isEmpty());
         // the Location header has to point at exactly this record
         assertTrue(location.endsWith("/blogs/" + blog.getJsonNumber("id").longValue()), location);
     }
@@ -336,6 +348,44 @@ class BlogResourceTest {
                 .then()
                     .statusCode(Status.OK.getStatusCode())
                     .body("data.id", hasItem(idOf(location)));
+    }
+
+    @Test
+    void detailContainsCommentsOldestFirstButListDoesNot() {
+        // Arrange
+        String marker = "Marker" + UUID.randomUUID().toString().replace("-", "");
+        String location = blogWithComments(marker);
+
+        // Act & Assert: the detail shows the comments, of the user only the name
+        RestAssured
+                .when()
+                    .get(location)
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("comments.message", contains("Erster Kommentar", "Zweiter mit " + marker))
+                    .body("comments.author", contains("Comment Author", null))
+                    .body("comments[0]", not(hasKey("email")));
+
+        // Act & Assert: the blog is found through its comment, but the list stays without comments
+        RestAssured
+                .given()
+                    .queryParam("searchString", marker)
+                .when()
+                    .get("/blogs")
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("data.id", contains(idOf(location)))
+                    .body("data[0].comments", nullValue());
+    }
+
+    /** A blog with two comments, the second without user and carrying the marker. */
+    private String blogWithComments(String marker) {
+        Blog blog = blogService.addBlog(new Blog("Blog mit Kommentaren", "Ohne den Marker"));
+        User user = new User("Comment Author", "comment.author@mail.com");
+        userService.addUser(user);
+        commentService.addComment(new Comment("Erster Kommentar", blog, user));
+        commentService.addComment(new Comment("Zweiter mit " + marker, blog, null));
+        return "/blogs/" + blog.getId();
     }
 
     /** The id is the last segment of the Location header. */

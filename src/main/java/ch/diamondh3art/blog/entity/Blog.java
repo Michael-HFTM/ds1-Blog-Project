@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.validation.constraints.NotBlank;
 import org.hibernate.search.engine.backend.types.Sortable;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
@@ -46,7 +47,9 @@ public class Blog {
     // Inverse side of Comment.blog, no extra column. Hibernate Search needs it in two ways:
     // to copy the comment texts into the blog document, and to know which blog to reindex
     // when a comment changes.
+    // oldest first, both in GET /blogs/{id} and in the search document
     @OneToMany(mappedBy = "blog")
+    @OrderBy("id")
     @IndexedEmbedded(includePaths = "message")
     private List<Comment> comments = new ArrayList<>();
 

@@ -22,6 +22,7 @@ The currently implemented features are:
   - Full-text search with Hibernate Search and Elasticsearch (see [Full-text search](#full-text-search)):
     relevance ranking, typo tolerance, German word forms and umlauts, title boost, author filter
   - Paging with meta data on the list endpoint
+  - Blog detail with its comments, so a hit found through a comment shows why it matched
   - Bean Validation and a uniform JSON error format
   - Own request/response DTOs instead of the entity (see [DTOs and mapping](docs/rest-api.md#dtos-and-mapping))
   - CORS enabled for browser clients

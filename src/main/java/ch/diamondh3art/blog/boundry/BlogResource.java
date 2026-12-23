@@ -1,5 +1,6 @@
 package ch.diamondh3art.blog.boundry;
 
+import ch.diamondh3art.blog.boundry.dto.BlogDetailDto;
 import ch.diamondh3art.blog.boundry.dto.BlogDto;
 import ch.diamondh3art.blog.boundry.dto.NewBlogDto;
 import ch.diamondh3art.blog.boundry.dto.UpdateBlogDto;
@@ -70,12 +71,15 @@ public class BlogResource {
 
     @GET
     @Path("/{id}")
-    @Operation(summary = "Get a single blog")
-    @APIResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = BlogDto.class)))
+    @Operation(summary = "Get a single blog with its comments",
+            description = "Unlike the list, the detail carries the comments (oldest first), so a "
+                    + "hit that the search found through a comment shows why it matched.")
+    @APIResponse(responseCode = "200",
+            content = @Content(schema = @Schema(implementation = BlogDetailDto.class)))
     @APIResponse(responseCode = "404", ref = ERROR)
     @PermitAll
     public Response getEntry(@PathParam("id") Long id) {
-        return Response.ok(BlogDto.from(blogService.getBlog(id))).build();
+        return Response.ok(BlogDetailDto.from(blogService.getBlogWithComments(id))).build();
     }
 
     @POST
