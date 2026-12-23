@@ -1,0 +1,37 @@
+# 8080 ist das Backend, 8081 der Quarkus-Testport, 8180 Keycloak
+server:
+  port: 8090
+
+spring:
+  application:
+    name: blog-ui
+  thymeleaf:
+    # im Dev-Betrieb Templates ohne Neustart neu laden, siehe Profil "dev" unten
+    cache: true
+
+blog:
+  # lokal das Backend aus ./mvnw quarkus:dev, im Container per BLOG_BACKEND_URL http://blog-backend:8080
+  backend-url: ${BLOG_BACKEND_URL:http://localhost:8080}
+  page-size: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  thymeleaf:
+    cache: false
+    prefix: file:src/main/resources/templates/
+  web:
+    resources:
+      static-locations: file:src/main/resources/static/

@@ -1,0 +1,74 @@
+/* Ergänzungen zu Pico: nur, was die Blog-Seiten zusätzlich brauchen */
+
+.header-search {
+    margin: 0;
+}
+
+.header-search input {
+    margin: 0;
+    min-width: 16rem;
+}
+
+/* Treffer der Suche: Pico setzt <em> kursiv, Highlights sollen auffallen */
+.highlights em {
+    font-style: normal;
+    background: var(--pico-mark-background-color);
+    color: var(--pico-mark-color);
+    padding: 0 .15em;
+    border-radius: .2em;
+}
+
+.hit {
+    margin-bottom: 1.25rem;
+}
+
+.hit header,
+.hit footer {
+    margin-bottom: .5rem;
+}
+
+.meta {
+    color: var(--pico-muted-color);
+    font-size: .9em;
+}
+
+.pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.flash {
+    padding: .75rem 1rem;
+    border-radius: var(--pico-border-radius);
+    margin-bottom: 1rem;
+    border-left: .3rem solid var(--pico-primary);
+    background: var(--pico-card-background-color);
+}
+
+.flash.error {
+    border-left-color: var(--pico-del-color);
+}
+
+.actions {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+
+.actions form {
+    margin: 0;
+}
+
+/* htmx setzt die Klasse während einer Anfrage */
+#results.htmx-request {
+    opacity: .5;
+    transition: opacity 150ms ease-in;
+}
+
+.comment {
+    border-left: .2rem solid var(--pico-muted-border-color);
+    padding-left: 1rem;
+    margin-bottom: 1rem;
+}
