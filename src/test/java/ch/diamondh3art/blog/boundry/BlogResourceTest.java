@@ -16,8 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 import java.io.StringReader;
+import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.emptyOrNullString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -283,6 +286,61 @@ class BlogResourceTest {
                     .get(location)
                 .then()
                     .statusCode(Status.NOT_FOUND.getStatusCode());
+    }
+
+    @Test
+    @TestSecurity(user = "bob", roles = {"author", "reader"})
+    void searchRanksTitleHitFirstAndFiltersByAuthor() {
+        // Arrange: the content hit is created first, so only the ranking can put it second
+        String marker = "Marker" + UUID.randomUUID().toString().replace("-", "");
+        String contentHit = createBlog("Ohne Treffer im Titel", "Inhalt mit " + marker);
+        String titleHit = createBlog("Titel mit " + marker, "Inhalt ohne Treffer");
+
+        // Act & Assert: both are bob's, the title hit comes first
+        RestAssured
+                .given()
+                    .queryParam("searchString", marker)
+                    .queryParam("author", "BOB")
+                .when()
+                    .get("/blogs")
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("meta.totalCount", is(2))
+                    .body("data.id", contains(idOf(titleHit), idOf(contentHit)));
+
+        // Act & Assert: none of them belongs to alice
+        RestAssured
+                .given()
+                    .queryParam("searchString", marker)
+                    .queryParam("author", "alice")
+                .when()
+                    .get("/blogs")
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("meta.totalCount", is(0));
+    }
+
+    @Test
+    @TestSecurity(user = "bob", roles = {"author", "reader"})
+    void searchToleratesTyposOverHttp() {
+        // Arrange: typos need a real word, a random marker would not be mistyped by anyone
+        String location = createBlog("Raumstation Kenobi", "Eine Basis im Orbit");
+
+        // Act & Assert: "Raumstatoin" swaps two letters, which counts as one edit
+        RestAssured
+                .given()
+                    .queryParam("searchString", "Raumstatoin")
+                    .queryParam("author", "bob")
+                .when()
+                    .get("/blogs")
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("data.id", hasItem(idOf(location)));
+    }
+
+    /** The id is the last segment of the Location header. */
+    private static int idOf(String location) {
+        return Integer.parseInt(location.substring(location.lastIndexOf('/') + 1));
     }
 
     private String foreignBlog(String author) {
