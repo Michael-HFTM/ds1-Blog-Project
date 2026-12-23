@@ -1,14 +1,11 @@
 package ch.diamondh3art.blogui.boundary;
 
-import ch.diamondh3art.blogui.BlogUiProperties;
 import ch.diamondh3art.blogui.control.BackendException;
 import ch.diamondh3art.blogui.control.BlogApiClient;
 import ch.diamondh3art.blogui.control.BlogDetail;
 import ch.diamondh3art.blogui.control.BlogNotFoundException;
-import ch.diamondh3art.blogui.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -30,8 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The detail page: blog, comments in the order of the backend, 404 and backend errors. */
 @WebMvcTest(BlogController.class)
-@Import(SecurityConfig.class)
-@EnableConfigurationProperties(BlogUiProperties.class)
+@Import(WebLayerTestConfig.class)
 class BlogDetailTest {
 
     @Autowired

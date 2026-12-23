@@ -2,17 +2,26 @@
 <!--/* Gemeinsames Gerüst aller Seiten. Eine Seite ruft es mit ihrem <title> und <main> auf:
        th:replace="~{layout :: page(~{::title}, ~{::main})}" */-->
 <html lang="de" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
       th:fragment="page(title, content)">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:replace="${title}">Blog</title>
+    <!--/* CSRF-Token für htmx, siehe hx-headers am body. Nur angemeldet: schreiben kann nur, wer
+           angemeldet ist, und anonyme Leser brauchen so keine Session. */-->
+    <th:block sec:authorize="isAuthenticated()">
+        <meta name="_csrf" th:content="${_csrf.token}">
+        <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    </th:block>
     <!-- Webjars ohne Versionsnummer, die löst webjars-locator-lite auf -->
     <link rel="stylesheet" th:href="@{/webjars/picocss__pico/css/pico.min.css}">
     <link rel="stylesheet" th:href="@{/css/blog.css}">
     <script defer th:src="@{/webjars/htmx.org/dist/htmx.min.js}"></script>
 </head>
-<body>
+<!--/* htmx schickt bei jeder Anfrage das CSRF-Token aus den Meta-Tags als Header mit
+       (POST per hx-post). Formulare mit th:action haben es zusätzlich als verstecktes Feld. */-->
+<body hx-headers='js:{[document.querySelector("meta[name=_csrf_header]")?.content ?? "X-CSRF-TOKEN"]: document.querySelector("meta[name=_csrf]")?.content ?? ""}'>
 <header class="container">
     <nav>
         <ul>
@@ -24,6 +33,18 @@
                 <form role="search" th:action="@{/}" method="get" class="header-search">
                     <input type="search" name="searchString" placeholder="Blogs durchsuchen"
                            aria-label="Blogs durchsuchen">
+                </form>
+            </li>
+            <li sec:authorize="!isAuthenticated()">
+                <a th:href="@{/oauth2/authorization/keycloak}" role="button" class="outline">Anmelden</a>
+            </li>
+            <li sec:authorize="isAuthenticated()">
+                <span class="meta" sec:authentication="name">bob</span>
+            </li>
+            <li sec:authorize="isAuthenticated()">
+                <!--/* Logout nur per POST mit CSRF-Token, beendet auch die Keycloak-Session */-->
+                <form th:action="@{/logout}" method="post" class="logout">
+                    <button type="submit" class="outline secondary">Abmelden</button>
                 </form>
             </li>
         </ul>

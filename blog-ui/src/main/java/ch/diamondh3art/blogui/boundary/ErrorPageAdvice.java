@@ -5,6 +5,7 @@ import ch.diamondh3art.blogui.control.BlogNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.client.ResourceAccessException;
@@ -32,6 +33,16 @@ public class ErrorPageAdvice {
         ModelAndView page = new ModelAndView("error/backend", HttpStatus.SERVICE_UNAVAILABLE);
         page.addObject("message", "Die Blog-API ist gerade nicht erreichbar. Bitte später nochmals versuchen.");
         return page;
+    }
+
+    /**
+     * The stored token could not be renewed, e.g. because the Keycloak session ended. A new login
+     * gets a fresh one; Keycloak sends the user straight back if its session still runs.
+     */
+    @ExceptionHandler(OAuth2AuthorizationException.class)
+    public String tokenExpired(OAuth2AuthorizationException expired) {
+        LOG.info("Access token could not be renewed: {}", expired.getError().getErrorCode());
+        return "redirect:/oauth2/authorization/keycloak";
     }
 
     @ExceptionHandler(BackendException.class)
