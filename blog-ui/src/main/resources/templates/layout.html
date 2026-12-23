@@ -19,7 +19,8 @@
             <li><a th:href="@{/}" class="brand"><strong>DS1 Blog</strong></a></li>
         </ul>
         <ul>
-            <li>
+            <!--/* die Suchseite hat ihr eigenes, grösseres Suchfeld */-->
+            <li th:unless="${query}">
                 <form role="search" th:action="@{/}" method="get" class="header-search">
                     <input type="search" name="searchString" placeholder="Blogs durchsuchen"
                            aria-label="Blogs durchsuchen">
