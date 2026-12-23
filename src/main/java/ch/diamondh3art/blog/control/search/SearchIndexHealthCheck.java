@@ -29,14 +29,14 @@ public class SearchIndexHealthCheck implements HealthCheck {
     public HealthCheckResponse call() {
         try {
             long indexedBlogs = searchSession.search(Blog.class)
-                    .where(f -> f.matchAll())
+                    .where(predicate -> predicate.matchAll())
                     .fetchTotalHitCount();
             return HealthCheckResponse.named(NAME).up()
                     .withData("indexedBlogs", indexedBlogs)
                     .build();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             return HealthCheckResponse.named(NAME).down()
-                    .withData("error", e.getMessage())
+                    .withData("error", exception.getMessage())
                     .build();
         }
     }
