@@ -138,6 +138,9 @@ public class BlogService {
 
     @Transactional
     public void deleteBlog(Long id) {
+        // A bulk delete bypasses Hibernate Search, which is fine here: comments have no index of
+        // their own, they only live inside the blog document - and that one is removed below,
+        // because deleteById loads the blog and removes it through the entity manager
         commentRepository.delete("blog.id", id);
         if (!blogRepository.deleteById(id)) {
             throw ResponseException.notFound("Blog with id " + id + " not found");

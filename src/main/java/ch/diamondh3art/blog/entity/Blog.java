@@ -23,7 +23,8 @@ import java.util.List;
 @Indexed
 public class Blog {
 
-    // @Id already becomes the document id, the extra field allows sorting by id (listing without search term)
+    // @Id already becomes the document id, the extra field allows sorting by id
+    // (listing without search term, tie-breaker between equally relevant hits)
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @GenericField(sortable = Sortable.YES)
@@ -91,5 +92,15 @@ public class Blog {
 
     public List<Comment> getComments() {
         return comments;
+    }
+
+    /**
+     * Attaches a comment on both sides of the association. Hibernate Search builds the blog
+     * document from this object, so a comment that only points to the blog (Comment.blog) but is
+     * missing in {@link #comments} would not be searchable until the next full reindex.
+     */
+    public void addComment(Comment comment) {
+        comment.setBlog(this);
+        comments.add(comment);
     }
 }

@@ -56,6 +56,8 @@ public class DataInitialization {
             blogRepository.persist(blog2);
 
             Comment comment1 = new Comment("Skill issue.", blog2, user1);
+            // both sides of the association, otherwise the comment is missing in the search index
+            blog2.addComment(comment1);
             commentRepository.persist(comment1);
         }
         Log.infof("Data ready: %d users, %d blogs, %d comments",
