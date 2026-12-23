@@ -224,7 +224,7 @@ Nothing has to be installed besides Docker:
 
 | Mode | Elasticsearch | Address |
 |------|---------------|---------|
-| `docker compose up -d` | Container `blog-elasticsearch` (`elasticsearch:9.3.2`, single node, security off, 512 MB heap) | `blog-elasticsearch:9200` in `blog-nw`, `localhost:9200` from the host |
+| `docker compose up -d` | Container `blog-elasticsearch` (`elasticsearch:9.4.10`, single node, security off, 512 MB heap) | `blog-elasticsearch:9200` in `blog-nw`, `localhost:9200` from the host |
 | `./mvnw quarkus:dev`, `./mvnw test`, `./mvnw verify -DskipITs=false` | Started by Quarkus Dev Services, same image | Injected automatically |
 
 The image is pinned in `quarkus.elasticsearch.devservices.image-name` and in `docker-compose.yml`, so

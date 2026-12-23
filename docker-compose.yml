@@ -43,7 +43,7 @@ services:
   # Suchindex für die Volltextsuche. Kein Volume: der Index ist eine abgeleitete Kopie der
   # MySQL-Daten und wird beim Start des Backends neu aufgebaut.
   blog-elasticsearch:
-    image: docker.io/elastic/elasticsearch:9.3.2
+    image: docker.io/elastic/elasticsearch:9.4.10
     container_name: blog-elasticsearch
     environment:
       discovery.type: single-node
