@@ -22,12 +22,28 @@ so no base URI has to be configured. Covered are the CRUD happy paths, validatio
 search meta data, the `Location` header and the role and ownership rules. `@TestSecurity`
 (`quarkus-test-security`) sets the caller per test, so these tests need no token.
 
-They run against an empty throwaway MySQL that Quarkus Dev Services starts via Testcontainers,
-so only Docker has to be running:
+They run against an empty throwaway MySQL and Elasticsearch that Quarkus Dev Services starts via
+Testcontainers, so only Docker has to be running:
 
 ```shell script
 ./mvnw test
 ```
+
+## Search tests
+
+The full-text search has two test classes of its own:
+
+| Class | Covers |
+|-------|--------|
+| `BlogSearchTest` | Title hit ranks above content hit, one typo is tolerated but not two, German word forms and umlauts (parameterized: `Haus`, `Häuser`, `Häusern`, `Haeuser`, ...), stop words, author filter, stable and complete paging through equally relevant hits |
+| `SearchIndexSyncTest` | The index follows the database: a new comment makes its blog findable, a changed title replaces the old one, a deleted blog disappears together with its comments |
+
+The database and the index are shared by all tests of a run. Every test therefore writes its blogs
+under a random author of its own (or with a random marker word) and filters by it, so common words
+like `Haus` only ever meet the blogs of the running test. The test profile sets
+`indexing.plan.synchronization.strategy=sync`, so a blog is searchable as soon as the service
+method returns, no waiting or retrying is needed. `BlogResourceTest` checks the ranking, the
+`author` parameter and the typo tolerance once more over HTTP.
 
 ## Black box tests against the packaged application
 
@@ -35,7 +51,7 @@ so only Docker has to be running:
 `@QuarkusIntegrationTest`, so the same REST Assured tests run against the finished artifact instead
 of the test profile. Since `quarkus.container-image.build=true` is set, Maven first builds the
 Docker image and Quarkus starts it as a container in the `prod` profile. Dev Services start a separate
-MySQL for it as well and hand the URL and credentials to the container:
+MySQL and Elasticsearch for it as well and hand their addresses and credentials to the container:
 
 ```shell script
 ./mvnw verify -DskipITs=false
