@@ -5,6 +5,12 @@ server:
 spring:
   application:
     name: blog-ui
+  # lokal liegt das Client-Secret wie beim Backend in der .env im Projektordner (bzw. in blog-ui/),
+  # im Container kommt es als Umgebungsvariable BLOG_UI_CLIENT_SECRET
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   thymeleaf:
     # im Dev-Betrieb Templates ohne Neustart neu laden, siehe Profil "dev" unten
     cache: true
@@ -13,6 +19,12 @@ blog:
   # lokal das Backend aus ./mvnw quarkus:dev, im Container per BLOG_BACKEND_URL http://blog-backend:8080
   backend-url: ${BLOG_BACKEND_URL:http://localhost:8080}
   page-size: 10
+  keycloak:
+    # derselbe Issuer wie im Backend, sonst lehnt es das weitergereichte Token ab;
+    # "keycloak" muss im Browser (hosts-Eintrag) und im Container auflösbar sein
+    issuer: ${BLOG_KEYCLOAK_ISSUER:http://keycloak:8180/realms/blog}
+    client-id: blog-ui
+    client-secret: ${BLOG_UI_CLIENT_SECRET:}
 
 management:
   endpoints:

@@ -1,13 +1,10 @@
 package ch.diamondh3art.blogui.boundary;
 
-import ch.diamondh3art.blogui.BlogUiProperties;
 import ch.diamondh3art.blogui.control.BlogApiClient;
 import ch.diamondh3art.blogui.control.BlogHit;
 import ch.diamondh3art.blogui.control.BlogPage;
-import ch.diamondh3art.blogui.security.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -32,8 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The search page with a mocked backend client: page vs. htmx fragment, highlights, errors. */
 @WebMvcTest(BlogController.class)
-@Import(SecurityConfig.class)
-@EnableConfigurationProperties(BlogUiProperties.class)
+@Import(WebLayerTestConfig.class)
 class BlogControllerTest {
 
     @Autowired

@@ -1,6 +1,11 @@
 /* Ergänzungen zu Pico: nur, was die Blog-Seiten zusätzlich brauchen */
 
-.header-search {
+.header-search,
+.logout {
+    margin: 0;
+}
+
+.logout button {
     margin: 0;
 }
 
