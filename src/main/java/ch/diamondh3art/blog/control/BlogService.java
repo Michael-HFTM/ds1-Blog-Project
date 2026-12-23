@@ -7,18 +7,21 @@ import java.util.Set;
 import ch.diamondh3art.blog.boundry.PagedResponse;
 import ch.diamondh3art.blog.boundry.ResponseException;
 import ch.diamondh3art.blog.entity.Blog;
-import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.logging.Log;
-import io.quarkus.panache.common.Page;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.hibernate.search.engine.search.query.SearchQuery;
+import org.hibernate.search.engine.search.query.SearchResult;
 
 @ApplicationScoped
 public class BlogService {
+
+    /** Default of index.max_result_window in Elasticsearch: from + size must not exceed it. */
+    static final int MAX_RESULT_WINDOW = 10_000;
 
     @Inject
     BlogRepository blogRepository;
@@ -29,7 +32,12 @@ public class BlogService {
     @ConfigProperty(name = "blog.paging.max-size", defaultValue = "100")
     int maxSize;
 
-    public PagedResponse<Blog> getBlogs(Optional<String> searchString, int page, int size) {
+    /**
+     * Lists blogs as a full-text search: ranked by relevance when a search term is given,
+     * otherwise all blogs by id.
+     */
+    public PagedResponse<Blog> getBlogs(Optional<String> searchString, Optional<String> author,
+                                        int page, int size) {
         if (page < 0) {
             throw ResponseException.badRequest("page must not be negative");
         }
@@ -37,15 +45,33 @@ public class BlogService {
             throw ResponseException.badRequest("size must be between 1 and " + maxSize);
         }
 
-        PanacheQuery<Blog> query = blogRepository.search(searchString).page(Page.of(page, size));
+        SearchQuery<Blog> query = blogRepository.search(searchString, author);
+        // long: page * size overflows int for absurd page numbers
+        long offset = (long) page * size;
 
-        // count() ignores the paging set above, so this is the total over all pages
-        long totalCount = query.count();
-        List<Blog> blogs = query.list();
-        Log.debugf("Returning %d of %d blogs (page %d, size %d, search=%s)",
-                blogs.size(), totalCount, page, size, searchString.orElse("-"));
+        if (offset + size > MAX_RESULT_WINDOW) {
+            // Elasticsearch rejects from + size beyond its result window, so only ask for the count
+            long totalCount = query.fetchTotalHitCount();
+            if (offset < totalCount) {
+                throw ResponseException.badRequest("Only the first " + MAX_RESULT_WINDOW
+                        + " hits can be paged through, please narrow down the search");
+            }
+            return PagedResponse.of(List.of(), totalCount, pageCount(totalCount, size), page, size);
+        }
 
-        return PagedResponse.of(blogs, totalCount, query.pageCount(), page, size);
+        SearchResult<Blog> result = query.fetch((int) offset, size);
+        // the total is counted over all pages, not only the fetched slice
+        long totalCount = result.total().hitCount();
+        List<Blog> blogs = result.hits();
+        Log.debugf("Returning %d of %d blogs (page %d, size %d, search=%s, author=%s, took %s)",
+                blogs.size(), totalCount, page, size, searchString.orElse("-"), author.orElse("-"),
+                result.took());
+
+        return PagedResponse.of(blogs, totalCount, pageCount(totalCount, size), page, size);
+    }
+
+    private static int pageCount(long totalCount, int size) {
+        return (int) ((totalCount + size - 1) / size);
     }
 
     public Blog getBlog(Long id) {

@@ -1,29 +1,61 @@
 package ch.diamondh3art.blog.control;
 
 import ch.diamondh3art.blog.entity.Blog;
-import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
-import io.quarkus.panache.common.Parameters;
-import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.hibernate.search.mapper.orm.session.SearchSession;
+import org.hibernate.search.engine.search.query.SearchQuery;
 
 import java.util.Optional;
 
 @ApplicationScoped
 public class BlogRepository implements PanacheRepository<Blog> {
 
+    /** A hit in the title counts three times as much as one in the content or a comment. */
+    static final float TITLE_BOOST = 3f;
     /**
-     * Builds the query for the blog list. Returns a {@link PanacheQuery} instead of a
-     * List so that paging (query.page(...)) can be added later without changing this method.
+     * One typo per word is tolerated ("Jedi Mastr" finds "Jedi Master"). Two would also turn
+     * short words into unrelated ones, e.g. "Haus" into "Maus" or "aus".
      */
-    public PanacheQuery<Blog> search(Optional<String> searchString) {
-        if (searchString.isEmpty() || searchString.get().isBlank()) {
-            return findAll(Sort.by("id"));
-        }
+    static final int MAX_EDIT_DISTANCE = 1;
 
-        String pattern = "%" + searchString.get().strip().toLowerCase() + "%";
-        return find("lower(title) like :search or lower(content) like :search",
-                Sort.by("id"),
-                Parameters.with("search", pattern));
+    @Inject
+    SearchSession searchSession;
+
+    /**
+     * Builds the full-text query for the blog list, answered by Elasticsearch instead of MySQL.
+     * Returns a {@link SearchQuery} instead of a List so that the caller decides about paging.
+     * Hibernate Search loads the hits from the database afterwards, so callers get managed
+     * entities just like from a Panache query.
+     *
+     * @param searchString words to look for in title, content and comments; empty lists everything
+     * @param author       only blogs of this username, matched regardless of case
+     */
+    public SearchQuery<Blog> search(Optional<String> searchString, Optional<String> author) {
+        Optional<String> term = searchString.map(String::strip).filter(s -> !s.isEmpty());
+        Optional<String> authorFilter = author.map(String::strip).filter(s -> !s.isEmpty());
+
+        return searchSession.search(Blog.class)
+                .where(f -> f.bool().with(b -> {
+                    // must: decides about the hit and contributes to the score
+                    b.must(term.isPresent()
+                            ? f.match()
+                                    .field("title").boost(TITLE_BOOST)
+                                    .field("content")
+                                    .field("comments.message")
+                                    .matching(term.get())
+                                    .fuzzy(MAX_EDIT_DISTANCE)
+                            : f.matchAll());
+                    // filter: narrows the hits down without changing their score
+                    authorFilter.ifPresent(a -> b.filter(f.match().field("author").matching(a)));
+                }))
+                // without a search term every hit scores the same, so only the id gives an order.
+                // With one, the id breaks ties between equally relevant blogs - otherwise their
+                // order depends on Lucene segments and blogs could jump between pages
+                .sort(f -> term.isPresent()
+                        ? f.score().then().field("id")
+                        : f.field("id"))
+                .toQuery();
     }
 }
