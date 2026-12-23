@@ -18,6 +18,28 @@ services:
     networks:
       - blog-nw
 
+  # Web-UI (Spring Boot, blog-ui/): liest und schreibt über die REST-API des Backends,
+  # Login über Keycloak (Client blog-ui), das Access-Token reicht sie ans Backend weiter
+  blog-ui:
+    build: ./blog-ui
+    image: ghcr.io/michael-hftm/blog-ui:latest
+    container_name: blog-ui
+    environment:
+      BLOG_BACKEND_URL: http://blog-backend:8080
+      # derselbe Issuer wie im Backend; der Browser erreicht ihn über den hosts-Eintrag "keycloak"
+      BLOG_KEYCLOAK_ISSUER: http://keycloak:8180/realms/blog
+      BLOG_UI_CLIENT_SECRET: ${BLOG_UI_CLIENT_SECRET}
+    ports:
+      - "8090:8090"
+    depends_on:
+      # das Backend hat keinen Healthcheck; ist es noch nicht bereit, zeigt die UI eine Meldung
+      blog-backend:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    networks:
+      - blog-nw
+
   # Suchindex für die Volltextsuche. Kein Volume: der Index ist eine abgeleitete Kopie der
   # MySQL-Daten und wird beim Start des Backends neu aufgebaut.
   blog-elasticsearch:
