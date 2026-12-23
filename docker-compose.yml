@@ -13,6 +13,29 @@ services:
         condition: service_healthy
       blog-mysql:
         condition: service_healthy
+      blog-elasticsearch:
+        condition: service_healthy
+    networks:
+      - blog-nw
+
+  # Suchindex für die Volltextsuche. Kein Volume: der Index ist eine abgeleitete Kopie der
+  # MySQL-Daten und wird beim Start des Backends neu aufgebaut.
+  blog-elasticsearch:
+    image: docker.io/elastic/elasticsearch:9.3.2
+    container_name: blog-elasticsearch
+    environment:
+      discovery.type: single-node
+      # nur lokal: ohne TLS und Login, der Port ist ausschliesslich für Debugging nach aussen offen
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1" ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
     networks:
       - blog-nw
 
