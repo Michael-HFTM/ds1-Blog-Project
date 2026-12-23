@@ -351,7 +351,7 @@ class BlogResourceTest {
     }
 
     @Test
-    void detailContainsCommentsOldestFirstButListDoesNot() {
+    void detailContainsCommentsAndSearchHitShowsTheMatchingOne() {
         // Arrange
         String marker = "Marker" + UUID.randomUUID().toString().replace("-", "");
         String location = blogWithComments(marker);
@@ -366,7 +366,7 @@ class BlogResourceTest {
                     .body("comments.author", contains("Comment Author", null))
                     .body("comments[0]", not(hasKey("email")));
 
-        // Act & Assert: the blog is found through its comment, but the list stays without comments
+        // Act & Assert: the hit carries only the matching comment, as highlight
         RestAssured
                 .given()
                     .queryParam("searchString", marker)
@@ -375,7 +375,20 @@ class BlogResourceTest {
                 .then()
                     .statusCode(Status.OK.getStatusCode())
                     .body("data.id", contains(idOf(location)))
-                    .body("data[0].comments", nullValue());
+                    .body("data[0].comments", nullValue())
+                    .body("data[0].highlights.comments",
+                            contains("Zweiter mit <em>" + marker + "</em>"))
+                    .body("data[0].highlights", not(hasKey("title")));
+
+        // Act & Assert: without search term there is nothing to highlight, the field is left out
+        RestAssured
+                .given()
+                    .queryParam("size", 1)
+                .when()
+                    .get("/blogs")
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("data[0]", not(hasKey("highlights")));
     }
 
     /** A blog with two comments, the second without user and carrying the marker. */
