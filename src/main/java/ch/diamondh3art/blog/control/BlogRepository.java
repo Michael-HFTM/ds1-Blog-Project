@@ -26,10 +26,12 @@ public class BlogRepository implements PanacheRepository<Blog> {
     /**
      * Loads a blog together with its comments and their users in one query. Mapping the comments
      * later would otherwise run one extra query per comment (N+1) and fail outside a session.
+     * Single instead of first result: a row limit cannot be combined with a collection fetch,
+     * Hibernate would then load every row and cut in memory (warning HHH90003004).
      */
     public Optional<Blog> findByIdWithComments(Long id) {
         return find("from Blog b left join fetch b.comments c left join fetch c.author"
-                + " where b.id = ?1", id).firstResultOptional();
+                + " where b.id = ?1", id).singleResultOptional();
     }
 
     /**
