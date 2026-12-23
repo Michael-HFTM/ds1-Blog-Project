@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!--/* Ein Formular für "neu" und "bearbeiten": mit blogId ist es die Bearbeitung */-->
+<html lang="de" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${blogId} ? 'Blog bearbeiten' : 'Neuer Blog'">Neuer Blog</title>
+</head>
+<body>
+<main class="container" th:with="editing=${blogId != null}">
+    <p>
+        <a th:if="${editing}" th:href="@{/blogs/{id}(id=${blogId})}">← Zurück zum Blog</a>
+        <a th:unless="${editing}" th:href="@{/}">← Alle Blogs</a>
+    </p>
+    <h1 th:text="${editing} ? 'Blog bearbeiten' : 'Neuer Blog'">Neuer Blog</h1>
+
+    <!--/* th:action fügt das CSRF-Token als verstecktes Feld ein. novalidate: die Regeln prüft der
+           Server (@NotBlank), so sehen alle dieselben Meldungen wie vom Backend. */-->
+    <form th:action="${editing} ? @{/blogs/{id}/edit(id=${blogId})} : @{/blogs/new}"
+          th:object="${blogForm}" method="post" novalidate>
+        <p class="flash error" th:if="${#fields.hasGlobalErrors()}"
+           th:each="globalError : ${#fields.globalErrors()}" th:text="${globalError}">Fehler</p>
+
+        <label for="title">Titel
+            <input type="text" th:field="*{title}" maxlength="255" required
+                   th:aria-invalid="${#fields.hasErrors('title')} ? 'true'"
+                   th:aria-describedby="${#fields.hasErrors('title')} ? 'title-error'">
+            <small id="title-error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}">
+                Titel darf nicht leer sein.</small>
+        </label>
+
+        <label for="content">Inhalt
+            <textarea th:field="*{content}" required
+                      th:aria-invalid="${#fields.hasErrors('content')} ? 'true'"
+                      th:aria-describedby="${#fields.hasErrors('content')} ? 'content-error'"></textarea>
+            <small id="content-error" th:if="${#fields.hasErrors('content')}" th:errors="*{content}">
+                Inhalt darf nicht leer sein.</small>
+        </label>
+
+        <div class="actions">
+            <button type="submit" th:text="${editing} ? 'Speichern' : 'Veröffentlichen'">Veröffentlichen</button>
+            <a th:href="${editing} ? @{/blogs/{id}(id=${blogId})} : @{/}" role="button"
+               class="secondary outline">Abbrechen</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

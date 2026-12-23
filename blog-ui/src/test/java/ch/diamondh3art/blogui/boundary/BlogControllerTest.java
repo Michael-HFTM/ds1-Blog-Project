@@ -60,7 +60,7 @@ class BlogControllerTest {
                 new BlogHit(1L, "Jedi", "Inhalt", "bob", Map.of("title", List.of("<em>Jedi</em>")))));
 
         mockMvc.perform(get("/").param("searchString", "jedi").param("author", "bob")
-                        .header("HX-Request", "true"))
+                        .header("HX-Request", "true").header("HX-Target", "results"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("blogs/list :: results"))
                 .andExpect(content().string(allOf(
@@ -74,7 +74,17 @@ class BlogControllerTest {
     void historyRestoreGetsTheFullPage() throws Exception {
         when(blogApiClient.search(isNull(), isNull(), anyInt(), anyInt())).thenReturn(page());
 
-        mockMvc.perform(get("/").header("HX-Request", "true").header("HX-History-Restore-Request", "true"))
+        mockMvc.perform(get("/").header("HX-Request", "true").header("HX-Target", "results")
+                        .header("HX-History-Restore-Request", "true"))
+                .andExpect(view().name("blogs/list"));
+    }
+
+    @Test
+    void boostedRequestWithoutResultsTargetGetsTheFullPage() throws Exception {
+        // e.g. the boosted delete form, redirected to "/" with the htmx headers kept
+        when(blogApiClient.search(isNull(), isNull(), anyInt(), anyInt())).thenReturn(page());
+
+        mockMvc.perform(get("/").header("HX-Request", "true").header("HX-Boosted", "true"))
                 .andExpect(view().name("blogs/list"));
     }
 
@@ -124,8 +134,9 @@ class BlogControllerTest {
         when(blogApiClient.search(isNull(), isNull(), anyInt(), anyInt()))
                 .thenThrow(new ResourceAccessException("Connection refused"));
 
-        mockMvc.perform(get("/").header("HX-Request", "true"))
+        mockMvc.perform(get("/").header("HX-Request", "true").header("HX-Target", "results"))
                 .andExpect(status().isOk())
+                .andExpect(view().name("blogs/list :: results"))
                 .andExpect(content().string(containsString("nicht erreichbar")));
     }
 

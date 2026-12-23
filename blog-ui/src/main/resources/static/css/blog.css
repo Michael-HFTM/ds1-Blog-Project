@@ -82,3 +82,18 @@
 .blog-content {
     white-space: pre-line;
 }
+
+.title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.title-row h1 {
+    margin: 0;
+}
+
+textarea[name="content"] {
+    min-height: 16rem;
+}

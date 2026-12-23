@@ -51,6 +51,12 @@
     </nav>
 </header>
 
+<!--/* Ergebnis eines Schreibvorgangs, als Flash-Attribut über den Redirect gerettet (PRG) */-->
+<div class="container" th:if="${flashSuccess != null or flashError != null}">
+    <p class="flash" role="status" th:if="${flashSuccess}" th:text="${flashSuccess}">Gespeichert.</p>
+    <p class="flash error" role="alert" th:if="${flashError}" th:text="${flashError}">Fehler.</p>
+</div>
+
 <main class="container" th:replace="${content}">
     Inhalt der Seite
 </main>
