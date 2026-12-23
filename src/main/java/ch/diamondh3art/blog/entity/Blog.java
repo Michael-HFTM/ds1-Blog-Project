@@ -1,27 +1,53 @@
 package ch.diamondh3art.blog.entity;
 
+import ch.diamondh3art.blog.control.search.GermanAnalysisConfigurer;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.validation.constraints.NotBlank;
+import org.hibernate.search.engine.backend.types.Sortable;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.GenericField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.IndexedEmbedded;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.KeywordField;
+
+import java.util.ArrayList;
+import java.util.List;
 
 // not part of the API surface - clients see the DTOs in boundry.dto instead
+// @Indexed: Hibernate Search mirrors every blog into the Elasticsearch index "blog" on commit
 @Entity
+@Indexed
 public class Blog {
 
+    // @Id already becomes the document id, the extra field allows sorting by id (listing without search term)
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GenericField(sortable = Sortable.YES)
     private Long id;
 
     @NotBlank(message = "Titel darf nicht leer sein.")
+    @FullTextField(analyzer = GermanAnalysisConfigurer.GERMAN)
     private String title;
 
     @NotBlank(message = "Inhalt darf nicht leer sein.")
+    @FullTextField(analyzer = GermanAnalysisConfigurer.GERMAN)
     private String content;
 
-    // username of the creator; null means no owner, so only an admin can edit the blog
+    // username of the creator; null means no owner, so only an admin can edit the blog.
+    // Keyword instead of full text: it is filtered on as a whole, never searched word by word
+    @KeywordField(normalizer = GermanAnalysisConfigurer.LOWERCASE)
     private String author;
+
+    // Inverse side of Comment.blog, no extra column. Hibernate Search needs it in two ways:
+    // to copy the comment texts into the blog document, and to know which blog to reindex
+    // when a comment changes.
+    @OneToMany(mappedBy = "blog")
+    @IndexedEmbedded(includePaths = "message")
+    private List<Comment> comments = new ArrayList<>();
 
     public Blog() {
     }
@@ -61,5 +87,9 @@ public class Blog {
 
     public void setAuthor(String author) {
         this.author = author;
+    }
+
+    public List<Comment> getComments() {
+        return comments;
     }
 }
