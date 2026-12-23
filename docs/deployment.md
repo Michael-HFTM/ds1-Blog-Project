@@ -13,7 +13,7 @@ run once must never change, Flyway checks the checksum and aborts the start; sch
 script with a higher version. In the container the data survives restarts of the backend and the database,
 `DataInitialization` inserts the initial data only when the database is empty.
 
-Dev mode and tests never touch it: Quarkus Dev Services starts an empty throwaway MySQL (`mysql:8.0`)
+Dev mode and tests never touch it: Quarkus Dev Services starts an empty throwaway MySQL (`mysql:8.4`)
 for them on every start, see [Testing](testing.md).
 
 ## Search index
