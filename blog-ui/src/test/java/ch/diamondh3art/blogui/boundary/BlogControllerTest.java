@@ -51,6 +51,7 @@ class BlogControllerTest {
                         containsString("<html"),
                         containsString("id=\"search-form\""),
                         containsString("Erster Blog"),
+                        containsString("1 Blog<"),
                         containsString("von"))));
     }
 
