@@ -11,13 +11,14 @@ import java.util.Map;
  * found through a comment shows the matching comment text here, without the client having to
  * open the detail.
  *
+ * @param author     Keycloak username of the creator, null if the blog has no owner
  * @param highlights null without search term (and then left out of the JSON), otherwise per
  *                   matching field ({@code title}, {@code content}, {@code comments}) up to three
  *                   passages. Matched words are wrapped in {@code <em>}, the rest of the text is
  *                   HTML-escaped, so the passages can be inserted into a page as they are.
  */
 @Schema(name = "BlogHit")
-public record BlogHitDto(Long id, String title, String content,
+public record BlogHitDto(Long id, String title, String content, String author,
                          @Schema(example = "{\"comments\": [\"<em>Skill</em> issue.\"]}")
                          Map<String, List<String>> highlights) {
 
@@ -25,7 +26,7 @@ public record BlogHitDto(Long id, String title, String content,
         // an empty map would only say "nothing to show", leaving the field out says the same
         Map<String, List<String>> highlights = hit.highlights().isEmpty() ? null : hit.highlights();
         return new BlogHitDto(hit.blog().getId(), hit.blog().getTitle(), hit.blog().getContent(),
-                highlights);
+                hit.blog().getAuthor(), highlights);
     }
 
     public static List<BlogHitDto> from(List<BlogHit> hits) {

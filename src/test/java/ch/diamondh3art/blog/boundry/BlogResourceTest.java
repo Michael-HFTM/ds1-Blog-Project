@@ -107,6 +107,51 @@ class BlogResourceTest {
     }
 
     @Test
+    @TestSecurity(user = "bob", roles = {"author", "reader"})
+    void createdBlogCarriesTheUsernameAsAuthorInListAndDetail() {
+        // Act: the creator comes from the token, not from the body
+        String location = RestAssured
+                .given()
+                    .body("{\"title\": \"Von Bob\", \"content\": \"Mit Autor\", \"author\": \"mallory\"}")
+                    .contentType(MediaType.APPLICATION_JSON)
+                .when()
+                    .post("/blogs")
+                .then()
+                    .statusCode(Status.CREATED.getStatusCode())
+                    .body("author", is("bob"))
+                    .extract()
+                    .header("Location");
+
+        // Assert: detail and list show the same author
+        RestAssured
+                .when()
+                    .get(location)
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("author", is("bob"));
+
+        RestAssured
+                .given()
+                    .queryParam("author", "bob")
+                    .queryParam("size", 100)
+                .when()
+                    .get("/blogs")
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("data.find { it.id == %d }.author".formatted(idOf(location)), is("bob"));
+    }
+
+    @Test
+    void blogWithoutOwnerHasNoAuthor() {
+        RestAssured
+                .when()
+                    .get(foreignBlog(null))
+                .then()
+                    .statusCode(Status.OK.getStatusCode())
+                    .body("author", nullValue());
+    }
+
+    @Test
     @Order(1)
     void createAndReadBlog() {
         String requestBody = """
@@ -140,6 +185,7 @@ class BlogResourceTest {
 
         assertEquals("Testing", blog.getString("title"));
         assertEquals("Testing with Quarkus easy!", blog.getString("content"));
+        assertEquals("alice", blog.getString("author"));
         assertTrue(blog.getJsonArray("comments").isEmpty());
         // the Location header has to point at exactly this record
         assertTrue(location.endsWith("/blogs/" + blog.getJsonNumber("id").longValue()), location);
