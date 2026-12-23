@@ -8,7 +8,7 @@
 <main class="container">
     <p><a th:href="@{/}">← Alle Blogs</a></p>
 
-    <article>
+    <article class="blog-entry">
         <header>
             <h1 th:text="${blog.title}">Titel</h1>
             <span class="meta">
@@ -35,7 +35,7 @@
         </footer>
     </article>
 
-    <section>
+    <section class="comments">
         <h2 th:text="|Kommentare (${#lists.size(blog.comments)})|">Kommentare</h2>
         <p th:if="${#lists.isEmpty(blog.comments)}">Noch keine Kommentare.</p>
         <!--/* älteste zuerst, so liefert sie das Backend */-->
