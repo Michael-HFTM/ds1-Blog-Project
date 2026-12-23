@@ -32,6 +32,9 @@ The currently implemented features are:
 - Health checks for container probes (`/q/health/live`, `/q/health/ready` incl. database connection and search index) via SmallRye Health
 - Consistent logging with `io.quarkus.logging.Log` (system state, business events, errors)
 - Own configuration properties (`blog.paging.max-size`, `blog.seed-data.enabled`, `blog.search.reindex-on-start`) and secrets in a git-ignored `.env`
+- Web UI `blog-ui/` with Spring Boot, Thymeleaf and htmx on port 8090 (see [Web UI](#web-ui)):
+  live search with highlights, blog detail with comments, login over Keycloak, create, edit and
+  delete with the user's token relayed to the backend
 
 
 ---
@@ -69,6 +72,7 @@ Run everything from the root folder.
    | `KEYCLOAK_ADMIN_PASSWORD` | Keycloak, password of the Admin Console user `admin` |
    | `MYSQL_ROOT_PASSWORD` | MySQL, password of `root` |
    | `QUARKUS_DATASOURCE_PASSWORD` | MySQL and backend, password of the database user `dbuser` |
+   | `BLOG_UI_CLIENT_SECRET` | Web UI, secret of the Keycloak client `blog-ui` |
 
 ## 2a. Run the image (production mode)
 
@@ -76,7 +80,7 @@ The image is public on GitHub Packages, building it yourself is **not** needed.
 `docker compose` pulls it automatically:
 
 ```shell script
-docker compose up -d         # pulls the image, starts Keycloak, MySQL, Elasticsearch and the backend in the network blog-nw
+docker compose up -d         # pulls the image, starts Keycloak, MySQL, Elasticsearch, the backend and the web UI in the network blog-nw
 ```
 
 Only after changing the code, build the image locally first (overrides the pulled one):
@@ -164,6 +168,39 @@ http -A bearer -a "$ALICE" DELETE :8080/blogs/<id>
 ```
 
 How to inspect a token and the roles it carries is described in [Keycloak](docs/keycloak.md#testing-access-tokens).
+
+---
+# Web UI
+
+`blog-ui/` is a separate Spring Boot service (Thymeleaf, htmx, Pico CSS) with its own `pom.xml` and
+Maven wrapper. It keeps no data and only uses the REST API: reading without login, writing after a
+login over Keycloak, with the user's access token relayed to the backend (token relay).
+
+```text
+Browser ──HTML / htmx──> blog-ui (:8090) ──REST + Bearer token──> blog-backend (:8080)
+   └──── OIDC login ────> keycloak (:8180, client blog-ui)
+```
+
+```shell script
+# with docker compose: builds the image ghcr.io/michael-hftm/blog-ui:latest on first start
+docker compose up -d
+docker compose up -d --build blog-ui     # after a change of the UI
+
+# dev mode, next to the backend in dev mode (2b)
+cd blog-ui
+./mvnw spring-boot:run                   # http://localhost:8090
+./mvnw test
+```
+
+Log in with the users above, `alice` / `alice` (admin: also delete) or `bob` / `bob` (author: create
+and edit own blogs). The secret `BLOG_UI_CLIENT_SECRET` comes from the `.env`.
+
+> **Existing Keycloak volume:** `--import-realm` only imports the realm into an empty
+> `keycloak_data` volume. If your Keycloak was started before the client `blog-ui` existed, the
+> login fails with *Client not found*. Add the client with `kcadm.sh` or re-import the realm, see
+> [Keycloak](docs/keycloak.md#client-blog-ui-in-an-existing-setup).
+
+Details on pages, htmx patterns, roles, token relay and security: [Web UI](docs/ui.md).
 
 ---
 # Full-text search
@@ -326,6 +363,7 @@ simpler.
 | Topic | Content |
 |-------|---------|
 | [REST API](docs/rest-api.md) | Endpoints, DTOs, search parameters, paging, validation, error format, CORS |
+| [Web UI](docs/ui.md) | Spring Boot UI: pages, htmx patterns, login and token relay, roles, security, tests |
 | [Security](docs/security.md) | OWASP API Top 10 assessment and authorization concept (roles, access rules) |
 | [Keycloak](docs/keycloak.md) | Setup, realm contents, realm export, access tokens and example API calls |
 | [Testing](docs/testing.md) | Service, search and REST Assured tests |
